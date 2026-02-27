@@ -26,4 +26,23 @@ export const graphApi = {
     );
     return data;
   },
+
+  addManualEdge: async (
+    sourceId: string,
+    targetId: string,
+  ): Promise<void> => {
+    await apiClient.post("/memos/edges/manual", {
+      source_id: sourceId,
+      target_id: targetId,
+    });
+  },
+
+  removeManualEdge: async (
+    sourceId: string,
+    targetId: string,
+  ): Promise<void> => {
+    await apiClient.delete("/memos/edges/manual", {
+      data: { source_id: sourceId, target_id: targetId },
+    });
+  },
 };

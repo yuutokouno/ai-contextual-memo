@@ -1,9 +1,11 @@
 import { useState, useCallback, useMemo } from "react";
-import { Loader2, FileText, Plus } from "lucide-react";
+import { Loader2, FileText, Plus, Link, Unlink } from "lucide-react";
 import {
   useGraphData,
   useGraph3DData,
   useCustomAxesGraph,
+  useAddManualEdge,
+  useRemoveManualEdge,
 } from "@/features/graph";
 import { useTagList } from "@/features/tag";
 import {
@@ -30,6 +32,11 @@ export const GraphPage = () => {
   const { data: graph3DData, isLoading: isLoading3D } = useGraph3DData();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [pendingConnectionNodeId, setPendingConnectionNodeId] = useState<
+    string | null
+  >(null);
+  const addManualEdge = useAddManualEdge();
+  const removeManualEdge = useRemoveManualEdge();
   const [customAxes, setCustomAxes] = useState<CustomAxesState>({
     x: null,
     y: null,
@@ -93,7 +100,97 @@ export const GraphPage = () => {
 
   const handlePaneClick = useCallback(() => {
     setSelectedNodeId(null);
+    setPendingConnectionNodeId(null);
   }, []);
+
+  const handleShiftClick = useCallback(
+    (nodeId: string) => {
+      if (pendingConnectionNodeId === null) {
+        // First Shift+Click: set as pending
+        setPendingConnectionNodeId(nodeId);
+      } else if (pendingConnectionNodeId === nodeId) {
+        // Clicked same node: cancel
+        setPendingConnectionNodeId(null);
+      } else {
+        // Second Shift+Click on different node: show connect/disconnect
+        setSelectedNodeId(null);
+        // Store both for the floating panel to use
+        setPendingConnectionNodeId((prev) => prev);
+        setSecondNodeId(nodeId);
+      }
+    },
+    [pendingConnectionNodeId],
+  );
+
+  const [secondNodeId, setSecondNodeId] = useState<string | null>(null);
+
+  // Check if these two nodes already have a manual edge
+  const hasManualEdge = useMemo(() => {
+    if (!pendingConnectionNodeId || !secondNodeId) return false;
+    const currentEdges =
+      viewMode === "2d" ? graphData?.edges : active3DData?.edges;
+    if (!currentEdges) return false;
+    return currentEdges.some(
+      (e) =>
+        e.is_manual &&
+        ((e.source === pendingConnectionNodeId &&
+          e.target === secondNodeId) ||
+          (e.source === secondNodeId &&
+            e.target === pendingConnectionNodeId)),
+    );
+  }, [
+    pendingConnectionNodeId,
+    secondNodeId,
+    viewMode,
+    graphData,
+    active3DData,
+  ]);
+
+  const handleConnect = useCallback(() => {
+    if (!pendingConnectionNodeId || !secondNodeId) return;
+    addManualEdge.mutate({
+      sourceId: pendingConnectionNodeId,
+      targetId: secondNodeId,
+    });
+    setPendingConnectionNodeId(null);
+    setSecondNodeId(null);
+  }, [pendingConnectionNodeId, secondNodeId, addManualEdge]);
+
+  const handleDisconnect = useCallback(() => {
+    if (!pendingConnectionNodeId || !secondNodeId) return;
+    removeManualEdge.mutate({
+      sourceId: pendingConnectionNodeId,
+      targetId: secondNodeId,
+    });
+    setPendingConnectionNodeId(null);
+    setSecondNodeId(null);
+  }, [pendingConnectionNodeId, secondNodeId, removeManualEdge]);
+
+  const handleCancelConnection = useCallback(() => {
+    setPendingConnectionNodeId(null);
+    setSecondNodeId(null);
+  }, []);
+
+  // Get node labels for the connection panel
+  const pendingNodeLabel = useMemo(() => {
+    if (!pendingConnectionNodeId) return "";
+    const node = panelNodes.find((n) => n.id === pendingConnectionNodeId);
+    return node
+      ? node.tags.length > 0
+        ? node.tags[0]
+        : node.label
+      : "";
+  }, [pendingConnectionNodeId, panelNodes]);
+
+  const secondNodeLabel = useMemo(() => {
+    if (!secondNodeId) return "";
+    const node = panelNodes.find((n) => n.id === secondNodeId);
+    return node
+      ? node.tags.length > 0
+        ? node.tags[0]
+        : node.label
+      : "";
+  }, [secondNodeId, panelNodes]);
 
   const handleAxesChange = useCallback(
     (x: string | null, y: string | null, z: string | null) => {
@@ -164,6 +261,8 @@ export const GraphPage = () => {
           onNodeSelect={handleNodeSelect}
           onPaneClick={handlePaneClick}
           axisLabels={axisLabels}
+          pendingConnectionNodeId={pendingConnectionNodeId}
+          onShiftClick={handleShiftClick}
         />
       )}
 
@@ -190,6 +289,61 @@ export const GraphPage = () => {
         isOpen={isCreateDialogOpen}
         onClose={() => setIsCreateDialogOpen(false)}
       />
+
+      {/* Pending connection indicator */}
+      {pendingConnectionNodeId && !secondNodeId && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10 rounded-lg border border-amber-500/30 bg-[#0f172a]/90 px-4 py-2 text-sm text-amber-300 backdrop-blur-sm">
+          <span className="font-medium">{pendingNodeLabel}</span>{" "}
+          を選択中 — Shift+Click で接続先を選択
+          <button
+            onClick={handleCancelConnection}
+            className="ml-3 text-xs text-white/40 hover:text-white/70 cursor-pointer"
+          >
+            キャンセル
+          </button>
+        </div>
+      )}
+
+      {/* Connection action panel */}
+      {pendingConnectionNodeId && secondNodeId && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10 rounded-lg border border-white/10 bg-[#0f172a]/95 px-4 py-3 backdrop-blur-sm">
+          <p className="text-xs text-white/50 mb-2">
+            <span className="text-amber-300">{pendingNodeLabel}</span>
+            {" "}
+            <span className="text-white/30">{"<->"}</span>
+            {" "}
+            <span className="text-amber-300">{secondNodeLabel}</span>
+          </p>
+          <div className="flex items-center gap-2">
+            {!hasManualEdge && (
+              <button
+                onClick={handleConnect}
+                disabled={addManualEdge.isPending}
+                className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Link size={12} />
+                接続
+              </button>
+            )}
+            {hasManualEdge && (
+              <button
+                onClick={handleDisconnect}
+                disabled={removeManualEdge.isPending}
+                className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Unlink size={12} />
+                切断
+              </button>
+            )}
+            <button
+              onClick={handleCancelConnection}
+              className="rounded-md px-3 py-1.5 text-xs text-white/40 hover:text-white/70 transition-colors cursor-pointer"
+            >
+              キャンセル
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

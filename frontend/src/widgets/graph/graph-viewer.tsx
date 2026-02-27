@@ -114,22 +114,33 @@ export const GraphViewer = ({
         selectedNodeId !== null &&
         (e.source === selectedNodeId || e.target === selectedNodeId);
       const isDimmed = selectedNodeId !== null && !isHighlighted;
+      const isManual = e.is_manual === true;
 
       const strength = getEdgeStrength(e.similarity);
+
+      const strokeColor = isManual
+        ? "rgba(251, 191, 36, 0.7)"
+        : isHighlighted
+          ? "rgba(165, 180, 252, 0.8)"
+          : getStrengthColor(strength);
 
       return {
         id: `edge-${i}`,
         source: e.source,
         target: e.target,
+        animated: isManual,
         style: {
-          stroke: isHighlighted
-            ? "rgba(165, 180, 252, 0.8)"
-            : getStrengthColor(strength),
-          strokeWidth: getStrengthWidth(strength),
+          stroke: strokeColor,
+          strokeWidth: isManual ? 2 : getStrengthWidth(strength),
+          strokeDasharray: isManual ? "6 3" : undefined,
           opacity: isDimmed ? 0.15 : 1,
           transition: "opacity 0.2s",
         },
-        label: isHighlighted ? strength : undefined,
+        label: isHighlighted
+          ? isManual
+            ? "手動"
+            : strength
+          : undefined,
         labelStyle: { fill: "rgba(255,255,255,0.6)", fontSize: 10 },
         labelBgStyle: { fill: "#0f172a", fillOpacity: 0.9 },
       };

@@ -189,7 +189,8 @@ type StarNodeProps = {
   isSelected: boolean;
   isConnected: boolean;
   isDimmed: boolean;
-  onClick: (nodeId: string) => void;
+  isPendingConnection: boolean;
+  onClick: (nodeId: string, shiftKey: boolean) => void;
   onHover: (h: boolean) => void;
 };
 
@@ -199,6 +200,7 @@ const StarNode = ({
   isSelected,
   isConnected,
   isDimmed,
+  isPendingConnection,
   onClick,
   onHover,
 }: StarNodeProps) => {
@@ -237,7 +239,7 @@ const StarNode = ({
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      onClick(node.id);
+      onClick(node.id, e.nativeEvent.shiftKey);
     },
     [node.id, onClick],
   );
@@ -274,9 +276,9 @@ const StarNode = ({
         >
           <sphereGeometry args={[coreRadius, 24, 24]} />
           <meshStandardMaterial
-            color={color}
-            emissive={color}
-            emissiveIntensity={isSelected ? 1.5 : isConnected ? 1.0 : 0.6}
+            color={isPendingConnection ? "#fbbf24" : color}
+            emissive={isPendingConnection ? "#fbbf24" : color}
+            emissiveIntensity={isPendingConnection ? 2.0 : isSelected ? 1.5 : isConnected ? 1.0 : 0.6}
             transparent
             opacity={opacity}
             roughness={0.1}
@@ -332,6 +334,8 @@ const EdgeLine = ({
   const tgt = nodeMap.get(edge.target);
   if (!src || !tgt) return null;
 
+  const isManual = edge.is_manual === true;
+
   const pts: [number, number, number][] = [
     [src.position.x, src.position.y, src.position.z],
     [tgt.position.x, tgt.position.y, tgt.position.z],
@@ -341,13 +345,40 @@ const EdgeLine = ({
   const strengthColor = getStrengthColor(strength);
   const strengthWidth = getStrengthWidth(strength);
 
+  const lineColor = isManual
+    ? "#fbbf24"
+    : isHighlighted
+      ? "#a5b4fc"
+      : strengthColor;
+
+  const lineWidth = isManual
+    ? 2
+    : isHighlighted
+      ? Math.max(2, strengthWidth * 1.5)
+      : strengthWidth;
+
+  const lineOpacity = isDimmed
+    ? 0.03
+    : isManual
+      ? 0.8
+      : isHighlighted
+        ? 0.85
+        : strength === "\u5F37\u3044"
+          ? 0.7
+          : strength === "\u666E\u901A"
+            ? 0.4
+            : 0.15;
+
   return (
     <Line
       points={pts}
-      color={isHighlighted ? "#a5b4fc" : strengthColor}
-      lineWidth={isHighlighted ? Math.max(2, strengthWidth * 1.5) : strengthWidth}
+      color={lineColor}
+      lineWidth={lineWidth}
       transparent
-      opacity={isDimmed ? 0.03 : isHighlighted ? 0.85 : strength === "強い" ? 0.7 : strength === "普通" ? 0.4 : 0.15}
+      opacity={lineOpacity}
+      dashed={isManual}
+      dashSize={isManual ? 0.4 : undefined}
+      gapSize={isManual ? 0.2 : undefined}
     />
   );
 };
@@ -405,6 +436,8 @@ type Graph3DViewerProps = {
   onNodeSelect: (nodeId: string) => void;
   onPaneClick: () => void;
   axisLabels?: { x: string; y: string; z: string } | null;
+  pendingConnectionNodeId?: string | null;
+  onShiftClick?: (nodeId: string) => void;
 };
 
 export const Graph3DViewer = ({
@@ -413,6 +446,8 @@ export const Graph3DViewer = ({
   onNodeSelect,
   onPaneClick,
   axisLabels,
+  pendingConnectionNodeId,
+  onShiftClick,
 }: Graph3DViewerProps) => {
   const [nodeHovered, setNodeHovered] = useState(false);
 
@@ -480,6 +515,7 @@ export const Graph3DViewer = ({
       {graphData.nodes.map((node: Graph3DNode) => {
         const isSel = node.id === selectedNodeId;
         const isCon = connectedIds.has(node.id);
+        const isPending = node.id === pendingConnectionNodeId;
         return (
           <StarNode
             key={node.id}
@@ -488,7 +524,14 @@ export const Graph3DViewer = ({
             isSelected={isSel}
             isConnected={isCon}
             isDimmed={selectedNodeId !== null && !isSel && !isCon}
-            onClick={onNodeSelect}
+            isPendingConnection={isPending}
+            onClick={(nodeId, shiftKey) => {
+              if (shiftKey && onShiftClick) {
+                onShiftClick(nodeId);
+              } else {
+                onNodeSelect(nodeId);
+              }
+            }}
             onHover={setNodeHovered}
           />
         );

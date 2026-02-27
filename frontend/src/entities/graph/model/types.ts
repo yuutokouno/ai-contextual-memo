@@ -10,6 +10,7 @@ export type GraphEdge = {
   source: string;
   target: string;
   similarity: number;
+  is_manual?: boolean;
 };
 
 export type GraphData = {
