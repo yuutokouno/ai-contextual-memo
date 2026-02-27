@@ -201,6 +201,70 @@ class MemoUsecase:
         edges = self._compute_edges(memos_with_embedding, resolved_threshold)
         return GraphData(nodes=nodes, edges=edges)
 
+    def get_graph_3d_custom_axes(
+        self,
+        x_axis: str,
+        y_axis: str,
+        z_axis: str,
+        threshold: float | None = None,
+    ) -> Graph3DData:
+        """Generate 3D graph with custom tag-based axes."""
+        resolved_threshold = self._get_threshold(threshold)
+
+        all_memos = self._repository.get_all()
+        memos_with_embedding = [m for m in all_memos if m.embedding is not None]
+
+        if not memos_with_embedding:
+            return Graph3DData()
+
+        x_emb = self._compute_axis_embedding(memos_with_embedding, x_axis)
+        y_emb = self._compute_axis_embedding(memos_with_embedding, y_axis)
+        z_emb = self._compute_axis_embedding(memos_with_embedding, z_axis)
+
+        # If any axis tag has no matching memos, return empty graph
+        if x_emb is None or y_emb is None or z_emb is None:
+            return Graph3DData()
+
+        nodes = [
+            Graph3DNode(
+                id=str(m.id),
+                label=m.summary if m.summary else m.content[:_MAX_LABEL_LENGTH],
+                content=m.content,
+                created_at=m.created_at,
+                tags=m.tags,
+                position=Position3D(
+                    x=cosine_similarity(m.embedding, x_emb) * 40 - 20,
+                    y=cosine_similarity(m.embedding, y_emb) * 40 - 20,
+                    z=cosine_similarity(m.embedding, z_emb) * 40 - 20,
+                ),
+            )
+            for m in memos_with_embedding
+            if m.embedding is not None
+        ]
+
+        edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        return Graph3DData(nodes=nodes, edges=edges)
+
+    @staticmethod
+    def _compute_axis_embedding(
+        memos: list[Memo], tag_name: str
+    ) -> list[float] | None:
+        """Average embedding of all memos tagged with the given tag."""
+        tagged_memos = [
+            m for m in memos if tag_name in m.tags and m.embedding is not None
+        ]
+        if not tagged_memos:
+            return None
+
+        dim = len(tagged_memos[0].embedding)  # type: ignore[arg-type]
+        avg = [0.0] * dim
+        for m in tagged_memos:
+            for i in range(dim):
+                avg[i] += m.embedding[i]  # type: ignore[index]
+        for i in range(dim):
+            avg[i] /= len(tagged_memos)
+        return avg
+
     def get_graph_3d_data(
         self,
         reduce_fn: Callable[[list[list[float]]], list[dict[str, float]]],

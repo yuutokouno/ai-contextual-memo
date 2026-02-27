@@ -70,6 +70,12 @@ class Graph3DResponse(BaseModel):
     edges: list[GraphEdgeResponse] = Field(default_factory=list)
 
 
+class CustomAxesRequest(BaseModel):
+    x_axis: str
+    y_axis: str
+    z_axis: str
+
+
 class EdgeReasonResponse(BaseModel):
     source_id: UUID
     target_id: UUID
