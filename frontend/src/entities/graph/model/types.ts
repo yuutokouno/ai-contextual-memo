@@ -37,3 +37,19 @@ export type Graph3DData = {
   nodes: Graph3DNode[];
   edges: GraphEdge[];
 };
+
+export type GapSuggestion = {
+  title: string;
+  description: string;
+};
+
+export type GapResult = {
+  source_id: string;
+  target_id: string;
+  similarity: number;
+  suggestions: GapSuggestion[];
+};
+
+export type GapDetectionResponse = {
+  gaps: GapResult[];
+};

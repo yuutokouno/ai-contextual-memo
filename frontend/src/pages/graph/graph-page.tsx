@@ -1,12 +1,14 @@
 import { useState, useCallback, useMemo } from "react";
-import { Loader2, FileText, Plus, Link, Unlink } from "lucide-react";
+import { Loader2, FileText, Plus, Link, Unlink, Sparkles } from "lucide-react";
 import {
   useGraphData,
   useGraph3DData,
   useCustomAxesGraph,
   useAddManualEdge,
   useRemoveManualEdge,
+  useGapDetection,
 } from "@/features/graph";
+import { useCreateMemo } from "@/features/memo/create-memo";
 import { useTagList } from "@/features/tag";
 import {
   GraphViewer,
@@ -15,8 +17,9 @@ import {
   ViewToggle,
   AxisSelector,
   CreateMemoDialog,
+  GapSuggestionsPanel,
 } from "@/widgets/graph";
-import type { GraphNode, Graph3DNode } from "@/entities/graph";
+import type { GraphNode, Graph3DNode, GapResult, GapSuggestion } from "@/entities/graph";
 
 type ViewMode = "2d" | "3d";
 
@@ -44,6 +47,71 @@ export const GraphPage = () => {
   });
 
   const { data: tags } = useTagList();
+
+  // Gap detection
+  const gapDetection = useGapDetection();
+  const createMemo = useCreateMemo();
+  const [gapResults, setGapResults] = useState<GapResult[] | null>(null);
+  const isGapPanelOpen = gapResults !== null;
+
+  const handleGapDetect = useCallback(() => {
+    gapDetection.mutate(undefined, {
+      onSuccess: (data) => {
+        setGapResults(data.gaps);
+      },
+    });
+  }, [gapDetection]);
+
+  const handleGapPanelClose = useCallback(() => {
+    setGapResults(null);
+  }, []);
+
+  const handleGapApprove = useCallback(
+    (suggestion: GapSuggestion) => {
+      const content = `${suggestion.title}\n\n${suggestion.description}`;
+      createMemo.mutate(content, {
+        onSuccess: () => {
+          // Remove the approved suggestion from local state
+          setGapResults((prev) => {
+            if (!prev) return null;
+            const updated = prev
+              .map((gap) => ({
+                ...gap,
+                suggestions: gap.suggestions.filter(
+                  (s) =>
+                    s.title !== suggestion.title ||
+                    s.description !== suggestion.description,
+                ),
+              }))
+              .filter((gap) => gap.suggestions.length > 0);
+            return updated.length > 0 ? updated : null;
+          });
+        },
+      });
+    },
+    [createMemo],
+  );
+
+  const handleGapDismiss = useCallback(
+    (gapIndex: number, suggestionIndex: number) => {
+      setGapResults((prev) => {
+        if (!prev) return null;
+        const updated = prev
+          .map((gap, gi) => {
+            if (gi !== gapIndex) return gap;
+            return {
+              ...gap,
+              suggestions: gap.suggestions.filter(
+                (_, si) => si !== suggestionIndex,
+              ),
+            };
+          })
+          .filter((gap) => gap.suggestions.length > 0);
+        return updated.length > 0 ? updated : null;
+      });
+    },
+    [],
+  );
 
   // Build custom axes params — only when all 3 are set
   const customAxesParams = useMemo(() => {
@@ -235,6 +303,20 @@ export const GraphPage = () => {
     <div className="relative h-full w-full">
       <ViewToggle mode={viewMode} onModeChange={setViewMode} />
 
+      {/* Gap detection button */}
+      <button
+        onClick={handleGapDetect}
+        disabled={gapDetection.isPending}
+        className="absolute top-3 left-28 z-10 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#0f172a]/80 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm hover:bg-[#0f172a] hover:text-white/90 transition-colors cursor-pointer disabled:opacity-50"
+      >
+        {gapDetection.isPending ? (
+          <Loader2 size={14} className="animate-spin" />
+        ) : (
+          <Sparkles size={14} />
+        )}
+        {gapDetection.isPending ? "ギャップを分析中..." : "ギャップ検出"}
+      </button>
+
       {viewMode === "3d" && (
         <AxisSelector
           tags={tagNames}
@@ -343,6 +425,18 @@ export const GraphPage = () => {
             </button>
           </div>
         </div>
+      )}
+
+      {/* Gap detection results panel */}
+      {isGapPanelOpen && (
+        <GapSuggestionsPanel
+          gaps={gapResults}
+          allNodes={panelNodes}
+          isApproving={createMemo.isPending}
+          onClose={handleGapPanelClose}
+          onApprove={handleGapApprove}
+          onDismiss={handleGapDismiss}
+        />
       )}
     </div>
   );

@@ -1,5 +1,9 @@
 import { apiClient } from "@/shared/api";
-import type { GraphData, Graph3DData } from "@/entities/graph/model";
+import type {
+  GraphData,
+  Graph3DData,
+  GapDetectionResponse,
+} from "@/entities/graph/model";
 
 export const graphApi = {
   getGraph: async (): Promise<GraphData> => {
@@ -44,5 +48,15 @@ export const graphApi = {
     await apiClient.delete("/memos/edges/manual", {
       data: { source_id: sourceId, target_id: targetId },
     });
+  },
+
+  detectGaps: async (
+    maxPairs: number = 5,
+  ): Promise<GapDetectionResponse> => {
+    const { data } = await apiClient.post<GapDetectionResponse>(
+      "/memos/graph/gaps",
+      { max_pairs: maxPairs },
+    );
+    return data;
   },
 };
