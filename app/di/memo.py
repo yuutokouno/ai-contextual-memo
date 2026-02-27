@@ -1,6 +1,12 @@
+from __future__ import annotations
+
 import os
+from typing import TYPE_CHECKING
 
 from dotenv import load_dotenv
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.folder.folder_usecase import FolderUsecase
 from app.application.memo.memo_usecase import MemoUsecase
@@ -23,6 +29,26 @@ from app.infrastructure.memo.external.claude_client import ClaudeClient
 from app.infrastructure.tag.in_memory_tag_repository import InMemoryTagRepository
 
 load_dotenv(override=True)
+
+
+def _create_pg_tag_repo(
+    session_factory: sessionmaker[Session],
+) -> ITagRepository:
+    from app.infrastructure.tag.db.repositories.tag_repository_impl import (
+        PostgresTagRepository,
+    )
+
+    return PostgresTagRepository(session_factory)
+
+
+def _create_pg_folder_repo(
+    session_factory: sessionmaker[Session],
+) -> IFolderRepository:
+    from app.infrastructure.folder.db.repositories.folder_repository_impl import (
+        PostgresFolderRepository,
+    )
+
+    return PostgresFolderRepository(session_factory)
 
 
 def _create_embedding_client() -> IEmbeddingClient | None:
@@ -54,14 +80,22 @@ class Container:
         database_url = os.environ.get("DATABASE_URL", "")
 
         self._repository: IMemoRepository
+        self._tag_repository: ITagRepository
+        self._folder_repository: IFolderRepository
+
         if database_url:
             session_factory = create_session_factory(database_url)
             self._repository = PostgresMemoRepository(session_factory)
+            self._tag_repository = _create_pg_tag_repo(
+                session_factory,
+            )
+            self._folder_repository = _create_pg_folder_repo(
+                session_factory,
+            )
         else:
             self._repository = InMemoryMemoRepository()
-
-        self._tag_repository: ITagRepository = InMemoryTagRepository()
-        self._folder_repository: IFolderRepository = InMemoryFolderRepository()
+            self._tag_repository = InMemoryTagRepository()
+            self._folder_repository = InMemoryFolderRepository()
 
         self._ai_client = ClaudeClient(api_key=api_key)
         self._embedding_client = _create_embedding_client()
