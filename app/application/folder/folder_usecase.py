@@ -23,6 +23,9 @@ class FolderUsecase:
         self._repository.save(folder)
         return folder
 
+    def get_all_folders(self) -> list[Folder]:
+        return self._repository.get_all()
+
     def get_folder_tree(self) -> list[FolderTreeNode]:
         all_folders = self._repository.get_all()
         roots = [f for f in all_folders if f.parent_id is None]

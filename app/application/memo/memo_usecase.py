@@ -14,6 +14,8 @@ from app.domain.tag.repositories.tag_repository import ITagRepository
 
 logger = logging.getLogger(__name__)
 
+# Sentinel to distinguish "folder_id not provided" from "folder_id = None (unset)"
+_UNSET = object()
 _MAX_LABEL_LENGTH = 30
 
 
@@ -107,19 +109,32 @@ class MemoUsecase:
     def get_memo_by_id(self, memo_id: UUID) -> Memo | None:
         return self._repository.get_by_id(memo_id)
 
-    def update_memo(self, memo_id: UUID, content: str) -> Memo | None:
+    def update_memo(
+        self,
+        memo_id: UUID,
+        content: str | None = None,
+        folder_id: UUID | None | object = _UNSET,
+    ) -> Memo | None:
         memo = self._repository.get_by_id(memo_id)
         if memo is None:
             return None
 
-        memo.content = content
-        existing_tags = self._fetch_existing_tag_names()
-        analysis = self._ai_client.analyze_memo(content, existing_tags=existing_tags)
-        memo.summary = analysis.summary
-        memo.tags = analysis.tags
+        # Update folder_id if explicitly provided (including None to unset)
+        if folder_id is not _UNSET:
+            memo.folder_id = folder_id  # type: ignore[assignment]
 
-        if self._embedding_client is not None:
-            memo.embedding = self._embedding_client.embed(content)
+        # Re-analyze with AI only when content changes
+        if content is not None:
+            memo.content = content
+            existing_tags = self._fetch_existing_tag_names()
+            analysis = self._ai_client.analyze_memo(
+                content, existing_tags=existing_tags
+            )
+            memo.summary = analysis.summary
+            memo.tags = analysis.tags
+
+            if self._embedding_client is not None:
+                memo.embedding = self._embedding_client.embed(content)
 
         self._repository.save(memo)
         logger.info("Memo updated: id=%s", memo.id)

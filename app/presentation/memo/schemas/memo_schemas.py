@@ -13,11 +13,13 @@ class MemoResponse(BaseModel):
     content: str
     summary: str | None = None
     tags: list[str] = Field(default_factory=list)
+    folder_id: UUID | None = None
     created_at: datetime
 
 
 class UpdateMemoRequest(BaseModel):
-    content: str
+    content: str | None = None
+    folder_id: UUID | None = None
 
 
 class SearchRequest(BaseModel):

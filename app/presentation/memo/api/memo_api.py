@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.application.memo.memo_usecase import MemoUsecase
 from app.di.memo import container
 from app.infrastructure.memo.external.pca_reducer import reduce_to_3d
+from app.presentation.folder.api.folder_api import router as folder_router
 from app.presentation.memo.schemas.memo_schemas import (
     CreateMemoRequest,
     Graph3DNodeResponse,
@@ -19,6 +20,7 @@ from app.presentation.memo.schemas.memo_schemas import (
     SearchResponse,
     UpdateMemoRequest,
 )
+from app.presentation.tag.api.tag_api import router as tag_router
 
 app = FastAPI(
     title="AI-Contextual Memo (ACM)",
@@ -36,6 +38,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(tag_router)
+app.include_router(folder_router)
+
 
 def get_memo_usecase() -> MemoUsecase:
     return container.memo_usecase
@@ -52,6 +57,7 @@ def create_memo(
         content=memo.content,
         summary=memo.summary,
         tags=memo.tags,
+        folder_id=memo.folder_id,
         created_at=memo.created_at,
     )
 
@@ -67,6 +73,7 @@ def get_memos(
             content=m.content,
             summary=m.summary,
             tags=m.tags,
+            folder_id=m.folder_id,
             created_at=m.created_at,
         )
         for m in memos
@@ -130,7 +137,12 @@ def update_memo(
     request: UpdateMemoRequest,
     usecase: MemoUsecase = Depends(get_memo_usecase),
 ) -> MemoResponse:
-    memo = usecase.update_memo(memo_id, request.content)
+    kwargs: dict[str, UUID | str | None] = {}
+    if request.content is not None:
+        kwargs["content"] = request.content
+    if "folder_id" in request.model_fields_set:
+        kwargs["folder_id"] = request.folder_id
+    memo = usecase.update_memo(memo_id, **kwargs)  # type: ignore[arg-type]
     if memo is None:
         raise HTTPException(status_code=404, detail="Memo not found")
     return MemoResponse(
@@ -138,6 +150,7 @@ def update_memo(
         content=memo.content,
         summary=memo.summary,
         tags=memo.tags,
+        folder_id=memo.folder_id,
         created_at=memo.created_at,
     )
 

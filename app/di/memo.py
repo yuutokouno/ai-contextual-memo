@@ -2,9 +2,16 @@ import os
 
 from dotenv import load_dotenv
 
+from app.application.folder.folder_usecase import FolderUsecase
 from app.application.memo.memo_usecase import MemoUsecase
+from app.application.tag.tag_usecase import TagUsecase
+from app.domain.folder.repositories.folder_repository import IFolderRepository
 from app.domain.memo.repositories.memo_repository import IMemoRepository
 from app.domain.memo.services.embedding_client import IEmbeddingClient
+from app.domain.tag.repositories.tag_repository import ITagRepository
+from app.infrastructure.folder.in_memory_folder_repository import (
+    InMemoryFolderRepository,
+)
 from app.infrastructure.memo.db.database import create_session_factory
 from app.infrastructure.memo.db.repositories.in_memory_memo_repository import (
     InMemoryMemoRepository,
@@ -13,6 +20,7 @@ from app.infrastructure.memo.db.repositories.memo_repository_impl import (
     PostgresMemoRepository,
 )
 from app.infrastructure.memo.external.claude_client import ClaudeClient
+from app.infrastructure.tag.in_memory_tag_repository import InMemoryTagRepository
 
 load_dotenv(override=True)
 
@@ -52,17 +60,31 @@ class Container:
         else:
             self._repository = InMemoryMemoRepository()
 
+        self._tag_repository: ITagRepository = InMemoryTagRepository()
+        self._folder_repository: IFolderRepository = InMemoryFolderRepository()
+
         self._ai_client = ClaudeClient(api_key=api_key)
         self._embedding_client = _create_embedding_client()
         self._memo_usecase = MemoUsecase(
             repository=self._repository,
             ai_client=self._ai_client,
             embedding_client=self._embedding_client,
+            tag_repository=self._tag_repository,
         )
+        self._tag_usecase = TagUsecase(repository=self._tag_repository)
+        self._folder_usecase = FolderUsecase(repository=self._folder_repository)
 
     @property
     def memo_usecase(self) -> MemoUsecase:
         return self._memo_usecase
+
+    @property
+    def tag_usecase(self) -> TagUsecase:
+        return self._tag_usecase
+
+    @property
+    def folder_usecase(self) -> FolderUsecase:
+        return self._folder_usecase
 
 
 container = Container()
