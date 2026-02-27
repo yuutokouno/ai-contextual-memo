@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.folder.folder_usecase import FolderUsecase
+from app.application.memo.edge_reason_usecase import EdgeReasonUsecase
 from app.application.memo.memo_usecase import MemoUsecase
 from app.application.tag.tag_usecase import TagUsecase
 from app.domain.folder.repositories.folder_repository import IFolderRepository
@@ -107,6 +108,9 @@ class Container:
         )
         self._tag_usecase = TagUsecase(repository=self._tag_repository)
         self._folder_usecase = FolderUsecase(repository=self._folder_repository)
+        self._edge_reason_usecase = EdgeReasonUsecase(
+            repository=self._repository, ai_client=self._ai_client
+        )
 
     @property
     def memo_usecase(self) -> MemoUsecase:
@@ -119,6 +123,10 @@ class Container:
     @property
     def folder_usecase(self) -> FolderUsecase:
         return self._folder_usecase
+
+    @property
+    def edge_reason_usecase(self) -> EdgeReasonUsecase:
+        return self._edge_reason_usecase
 
 
 container = Container()

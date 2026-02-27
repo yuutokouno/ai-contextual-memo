@@ -29,6 +29,12 @@ SEARCH_SYSTEM_PROMPT = (
     '形式: {"answer": "回答文", "related_memo_ids": ["id1", "id2"]}'
 )
 
+EXPLAIN_CONNECTION_SYSTEM_PROMPT = (
+    "あなたは優秀なメモ分析アシスタントです。"
+    "以下の2つのメモの関連性を1文で日本語で説明してください。"
+    "説明文のみを返し、それ以外のテキストは含めないでください。"
+)
+
 MODEL = "claude-haiku-4-5-20251001"
 
 
@@ -122,3 +128,22 @@ class ClaudeClient(IAIClient):
             answer=parsed["answer"],
             related_memo_ids=parsed.get("related_memo_ids", []),
         )
+
+    def explain_connection(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> str:
+        user_message = f"メモA: {memo_a_content}\nメモB: {memo_b_content}"
+
+        response = self._client.messages.create(
+            model=MODEL,
+            max_tokens=256,
+            system=EXPLAIN_CONNECTION_SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": user_message}],
+        )
+
+        first_block = response.content[0]
+        if not isinstance(first_block, TextBlock):
+            msg = f"Expected TextBlock, got {type(first_block).__name__}"
+            raise TypeError(msg)
+
+        return first_block.text.strip()

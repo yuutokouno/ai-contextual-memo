@@ -26,6 +26,11 @@ class StubAIClient(IAIClient):
             related_memo_ids=[str(m.id) for m in memos[:2]],
         )
 
+    def explain_connection(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> str:
+        return "テスト用の接続理由"
+
 
 class FailingAIClient(IAIClient):
     """AI client that always raises an error for error handling tests."""
@@ -36,6 +41,11 @@ class FailingAIClient(IAIClient):
         raise RuntimeError("AI service unavailable")
 
     def search_memos(self, query: str, memos: list[Memo]) -> SearchResult:
+        raise RuntimeError("AI service unavailable")
+
+    def explain_connection(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> str:
         raise RuntimeError("AI service unavailable")
 
 

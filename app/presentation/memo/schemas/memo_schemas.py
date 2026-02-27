@@ -68,3 +68,9 @@ class Graph3DNodeResponse(BaseModel):
 class Graph3DResponse(BaseModel):
     nodes: list[Graph3DNodeResponse] = Field(default_factory=list)
     edges: list[GraphEdgeResponse] = Field(default_factory=list)
+
+
+class EdgeReasonResponse(BaseModel):
+    source_id: UUID
+    target_id: UUID
+    reason: str

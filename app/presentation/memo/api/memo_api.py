@@ -3,12 +3,14 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.application.memo.edge_reason_usecase import EdgeReasonUsecase
 from app.application.memo.memo_usecase import MemoUsecase
 from app.di.memo import container
 from app.infrastructure.memo.external.pca_reducer import reduce_to_3d
 from app.presentation.folder.api.folder_api import router as folder_router
 from app.presentation.memo.schemas.memo_schemas import (
     CreateMemoRequest,
+    EdgeReasonResponse,
     Graph3DNodeResponse,
     Graph3DResponse,
     GraphEdgeResponse,
@@ -44,6 +46,10 @@ app.include_router(folder_router)
 
 def get_memo_usecase() -> MemoUsecase:
     return container.memo_usecase
+
+
+def get_edge_reason_usecase() -> EdgeReasonUsecase:
+    return container.edge_reason_usecase
 
 
 @app.post("/memos", response_model=MemoResponse, status_code=201)
@@ -174,4 +180,21 @@ def search_memos(
     return SearchResponse(
         answer=result.answer,
         related_memo_ids=result.related_memo_ids,
+    )
+
+
+@app.get(
+    "/memos/edges/{source_id}/{target_id}/reason",
+    response_model=EdgeReasonResponse,
+)
+def get_edge_reason(
+    source_id: UUID,
+    target_id: UUID,
+    usecase: EdgeReasonUsecase = Depends(get_edge_reason_usecase),
+) -> EdgeReasonResponse:
+    reason = usecase.get_edge_reason(source_id, target_id)
+    if reason is None:
+        raise HTTPException(status_code=404, detail="Memo not found")
+    return EdgeReasonResponse(
+        source_id=source_id, target_id=target_id, reason=reason
     )
