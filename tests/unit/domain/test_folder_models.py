@@ -1,8 +1,11 @@
-import pytest
 from uuid import uuid4
 
+import pytest
+
 from app.domain.folder.entities.folder import Folder
-from app.infrastructure.folder.in_memory_folder_repository import InMemoryFolderRepository
+from app.infrastructure.folder.in_memory_folder_repository import (
+    InMemoryFolderRepository,
+)
 
 
 @pytest.mark.unit
