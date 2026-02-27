@@ -12,4 +12,5 @@ class Memo(BaseModel):
     summary: str | None = None
     tags: list[str] = Field(default_factory=list)
     embedding: list[float] | None = None
+    folder_id: UUID | None = None
     created_at: datetime = Field(default_factory=datetime.now)
