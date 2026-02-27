@@ -10,6 +10,7 @@ from app.domain.memo.repositories.memo_repository import IMemoRepository
 from app.domain.memo.services.ai_client import IAIClient, SearchResult
 from app.domain.memo.services.embedding_client import IEmbeddingClient
 from app.domain.memo.services.similarity import cosine_similarity
+from app.domain.tag.repositories.tag_repository import ITagRepository
 
 logger = logging.getLogger(__name__)
 
@@ -69,15 +70,27 @@ class MemoUsecase:
         repository: IMemoRepository,
         ai_client: IAIClient,
         embedding_client: IEmbeddingClient | None = None,
+        tag_repository: ITagRepository | None = None,
     ) -> None:
         self._repository = repository
         self._ai_client = ai_client
         self._embedding_client = embedding_client
+        self._tag_repository = tag_repository
+
+    def _fetch_existing_tag_names(self) -> list[str] | None:
+        """Fetch all tag names from the tag repository, if available."""
+        if self._tag_repository is None:
+            return None
+        tags = self._tag_repository.get_all()
+        if not tags:
+            return None
+        return [tag.name for tag in tags]
 
     def create_memo(self, content: str) -> Memo:
         memo = Memo(content=content)
 
-        analysis = self._ai_client.analyze_memo(content)
+        existing_tags = self._fetch_existing_tag_names()
+        analysis = self._ai_client.analyze_memo(content, existing_tags=existing_tags)
         memo.summary = analysis.summary
         memo.tags = analysis.tags
 
@@ -100,7 +113,8 @@ class MemoUsecase:
             return None
 
         memo.content = content
-        analysis = self._ai_client.analyze_memo(content)
+        existing_tags = self._fetch_existing_tag_names()
+        analysis = self._ai_client.analyze_memo(content, existing_tags=existing_tags)
         memo.summary = analysis.summary
         memo.tags = analysis.tags
 

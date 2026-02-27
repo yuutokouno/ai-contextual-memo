@@ -60,11 +60,23 @@ class ClaudeClient(IAIClient):
     def __init__(self, api_key: str) -> None:
         self._client = Anthropic(api_key=api_key)
 
-    def analyze_memo(self, content: str) -> MemoAnalysisResult:
+    def analyze_memo(
+        self, content: str, existing_tags: list[str] | None = None
+    ) -> MemoAnalysisResult:
+        system_prompt = ANALYZE_SYSTEM_PROMPT
+        if existing_tags:
+            system_prompt += (
+                f"\n既存タグ一覧: {', '.join(existing_tags)}\n"
+                "上記の既存タグから選択するか、新規タグを提案してください。"
+                "新規タグには親カテゴリを指定してください。\n"
+                '形式: {"summary": "要約文", "tags": ["existing_tag1"], '
+                '"new_tags": [{"name": "新タグ名", "parent": "親タグ名"}]}'
+            )
+
         response = self._client.messages.create(
             model=MODEL,
             max_tokens=1024,
-            system=ANALYZE_SYSTEM_PROMPT,
+            system=system_prompt,
             messages=[{"role": "user", "content": content}],
         )
 
@@ -78,6 +90,7 @@ class ClaudeClient(IAIClient):
         return MemoAnalysisResult(
             summary=parsed["summary"],
             tags=parsed.get("tags", []),
+            new_tags=parsed.get("new_tags", []),
         )
 
     @staticmethod
