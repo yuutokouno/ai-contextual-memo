@@ -15,6 +15,8 @@ export const useUpdateMemo = () => {
     }) => memoApi.update(id, params),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["memos"] });
+      queryClient.invalidateQueries({ queryKey: ["graph"] });
+      queryClient.invalidateQueries({ queryKey: ["graph3d"] });
     },
   });
 };

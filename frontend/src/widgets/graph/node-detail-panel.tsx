@@ -1,7 +1,9 @@
-import { useMemo } from "react";
-import { X, Tag, Clock, Share2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2 } from "lucide-react";
 import type { GraphNode, GraphEdge } from "@/entities/graph";
 import { getEdgeStrength } from "@/shared/lib";
+import { useUpdateMemo } from "@/features/memo/update-memo";
+import { useDeleteMemo } from "@/features/memo/delete-memo";
 
 type RelatedNode = {
   node: GraphNode;
@@ -23,6 +25,13 @@ export const NodeDetailPanel = ({
   onClose,
   onNodeFocus,
 }: NodeDetailPanelProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState(node.content);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+
+  const updateMemo = useUpdateMemo();
+  const deleteMemo = useDeleteMemo();
+
   const relatedNodes = useMemo(() => {
     const related: RelatedNode[] = [];
     for (const edge of edges) {
@@ -39,11 +48,71 @@ export const NodeDetailPanel = ({
     return related.sort((a, b) => b.similarity - a.similarity);
   }, [node.id, edges, allNodes]);
 
+  const handleEditStart = () => {
+    setEditContent(node.content);
+    setIsEditing(true);
+    setIsConfirmingDelete(false);
+  };
+
+  const handleEditCancel = () => {
+    setIsEditing(false);
+    setEditContent(node.content);
+  };
+
+  const handleSave = () => {
+    if (editContent.trim() === "") return;
+    updateMemo.mutate(
+      { id: node.id, content: editContent },
+      {
+        onSuccess: () => {
+          setIsEditing(false);
+        },
+      },
+    );
+  };
+
+  const handleDeleteClick = () => {
+    setIsConfirmingDelete(true);
+    setIsEditing(false);
+  };
+
+  const handleDeleteConfirm = () => {
+    deleteMemo.mutate(node.id, {
+      onSuccess: () => {
+        onClose();
+      },
+    });
+  };
+
+  const handleDeleteCancel = () => {
+    setIsConfirmingDelete(false);
+  };
+
   return (
     <div className="absolute right-0 top-0 h-full w-80 border-l border-white/10 bg-[#0f172a]/95 backdrop-blur-xl overflow-y-auto animate-slide-in">
       <div className="p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-white">Memo Detail</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-white">Memo Detail</h3>
+            {!isEditing && !isConfirmingDelete && (
+              <>
+                <button
+                  onClick={handleEditStart}
+                  className="text-white/40 hover:text-white/70 transition-colors cursor-pointer"
+                  title="編集"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  onClick={handleDeleteClick}
+                  className="text-red-400/50 hover:text-red-400 transition-colors cursor-pointer"
+                  title="削除"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="text-white/30 hover:text-white/60 transition-colors cursor-pointer"
@@ -53,11 +122,73 @@ export const NodeDetailPanel = ({
         </div>
 
         <div className="space-y-4">
+          {isConfirmingDelete && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 space-y-2">
+              <p className="text-sm text-white/80">
+                このメモを削除しますか？
+              </p>
+              <p className="text-xs text-white/40">
+                この操作は元に戻せません。
+              </p>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={deleteMemo.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {deleteMemo.isPending && (
+                    <Loader2 size={12} className="animate-spin" />
+                  )}
+                  削除する
+                </button>
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={deleteMemo.isPending}
+                  className="rounded-md px-3 py-1.5 text-xs text-white/40 hover:text-white/70 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  キャンセル
+                </button>
+              </div>
+            </div>
+          )}
+
           <div>
             <p className="text-xs text-white/40 mb-1">Content</p>
-            <p className="text-sm text-white/80 leading-relaxed whitespace-pre-wrap break-words">
-              {node.content}
-            </p>
+            {isEditing ? (
+              <div className="space-y-2">
+                <textarea
+                  value={editContent}
+                  onChange={(e) => setEditContent(e.target.value)}
+                  rows={6}
+                  className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white/80 leading-relaxed resize-y focus:outline-none focus:border-indigo-500/50"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleSave}
+                    disabled={
+                      updateMemo.isPending || editContent.trim() === ""
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {updateMemo.isPending && (
+                      <Loader2 size={12} className="animate-spin" />
+                    )}
+                    保存
+                  </button>
+                  <button
+                    onClick={handleEditCancel}
+                    disabled={updateMemo.isPending}
+                    className="rounded-md px-3 py-1.5 text-xs text-white/40 hover:text-white/70 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    キャンセル
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-white/80 leading-relaxed whitespace-pre-wrap break-words">
+                {node.content}
+              </p>
+            )}
           </div>
 
           {node.tags.length > 0 && (
