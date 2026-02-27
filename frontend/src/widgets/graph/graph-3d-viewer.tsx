@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { OrbitControls, Text, Line, Billboard } from "@react-three/drei";
 import * as THREE from "three";
 import type { Graph3DData, Graph3DNode, GraphEdge } from "@/entities/graph";
+import { getEdgeStrength, getStrengthColor, getStrengthWidth } from "@/shared/lib";
 
 const NODE_COLORS = [
   "#60a5fa",
@@ -336,17 +337,17 @@ const EdgeLine = ({
     [tgt.position.x, tgt.position.y, tgt.position.z],
   ];
 
+  const strength = getEdgeStrength(edge.similarity);
+  const strengthColor = getStrengthColor(strength);
+  const strengthWidth = getStrengthWidth(strength);
+
   return (
     <Line
       points={pts}
-      color={isHighlighted ? "#a5b4fc" : "#6366f1"}
-      lineWidth={
-        isHighlighted
-          ? Math.max(1.5, edge.similarity * 3)
-          : Math.max(0.5, edge.similarity * 1.5)
-      }
+      color={isHighlighted ? "#a5b4fc" : strengthColor}
+      lineWidth={isHighlighted ? Math.max(2, strengthWidth * 1.5) : strengthWidth}
       transparent
-      opacity={isDimmed ? 0.03 : isHighlighted ? 0.85 : 0.25}
+      opacity={isDimmed ? 0.03 : isHighlighted ? 0.85 : strength === "強い" ? 0.7 : strength === "普通" ? 0.4 : 0.15}
     />
   );
 };

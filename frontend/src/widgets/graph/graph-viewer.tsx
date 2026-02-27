@@ -10,6 +10,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { GraphData } from "@/entities/graph";
+import { getEdgeStrength, getStrengthColor, getStrengthWidth } from "@/shared/lib";
 
 const COLOR_MODE: ColorMode = "dark";
 
@@ -42,12 +43,6 @@ function getNodeLabel(tags: string[], label: string): string {
     return tags.slice(0, 2).join(" / ");
   }
   return label.length > 15 ? label.slice(0, 15) + "..." : label;
-}
-
-function getEdgeColor(similarity: number): string {
-  if (similarity >= 0.9) return "rgba(199, 210, 254, 0.8)";
-  if (similarity >= 0.7) return "rgba(129, 140, 248, 0.5)";
-  return "rgba(99, 102, 241, 0.25)";
 }
 
 type GraphViewerProps = {
@@ -120,6 +115,8 @@ export const GraphViewer = ({
         (e.source === selectedNodeId || e.target === selectedNodeId);
       const isDimmed = selectedNodeId !== null && !isHighlighted;
 
+      const strength = getEdgeStrength(e.similarity);
+
       return {
         id: `edge-${i}`,
         source: e.source,
@@ -127,12 +124,12 @@ export const GraphViewer = ({
         style: {
           stroke: isHighlighted
             ? "rgba(165, 180, 252, 0.8)"
-            : getEdgeColor(e.similarity),
-          strokeWidth: Math.max(1, e.similarity * 4),
+            : getStrengthColor(strength),
+          strokeWidth: getStrengthWidth(strength),
           opacity: isDimmed ? 0.15 : 1,
           transition: "opacity 0.2s",
         },
-        label: isHighlighted ? `${e.similarity.toFixed(2)}` : undefined,
+        label: isHighlighted ? strength : undefined,
         labelStyle: { fill: "rgba(255,255,255,0.6)", fontSize: 10 },
         labelBgStyle: { fill: "#0f172a", fillOpacity: 0.9 },
       };

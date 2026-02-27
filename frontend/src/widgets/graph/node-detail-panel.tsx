@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { X, Tag, Clock, Share2 } from "lucide-react";
 import type { GraphNode, GraphEdge } from "@/entities/graph";
+import { getEdgeStrength } from "@/shared/lib";
 
 type RelatedNode = {
   node: GraphNode;
@@ -103,8 +104,12 @@ export const NodeDetailPanel = ({
                           : related.label}
                       </p>
                     </div>
-                    <span className="text-[10px] text-white/30 tabular-nums shrink-0">
-                      {similarity.toFixed(2)}
+                    <span className={`text-[10px] tabular-nums shrink-0 ${
+                      getEdgeStrength(similarity) === "強い" ? "text-indigo-300" :
+                      getEdgeStrength(similarity) === "普通" ? "text-white/50" :
+                      "text-white/25"
+                    }`}>
+                      関連: {getEdgeStrength(similarity)}
                     </span>
                   </button>
                 ))}
