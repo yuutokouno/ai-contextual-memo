@@ -10,4 +10,20 @@ export const graphApi = {
     const { data } = await apiClient.get<Graph3DData>("/memos/graph/3d");
     return data;
   },
+
+  getGraph3DCustomAxes: async (
+    xAxis: string,
+    yAxis: string,
+    zAxis: string,
+  ): Promise<Graph3DData> => {
+    const { data } = await apiClient.post<Graph3DData>(
+      "/memos/graph/3d/custom-axes",
+      {
+        x_axis: xAxis,
+        y_axis: yAxis,
+        z_axis: zAxis,
+      },
+    );
+    return data;
+  },
 };

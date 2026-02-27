@@ -352,11 +352,59 @@ const EdgeLine = ({
   );
 };
 
+type AxisLabelsProps = {
+  x: string;
+  y: string;
+  z: string;
+};
+
+const AxisLabels = ({ x, y, z }: AxisLabelsProps) => (
+  <>
+    <Text
+      position={[22, 0, 0]}
+      fontSize={0.6}
+      color="#f87171"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.03}
+      outlineColor="#000000"
+      outlineOpacity={0.6}
+    >
+      {x}
+    </Text>
+    <Text
+      position={[0, 22, 0]}
+      fontSize={0.6}
+      color="#4ade80"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.03}
+      outlineColor="#000000"
+      outlineOpacity={0.6}
+    >
+      {y}
+    </Text>
+    <Text
+      position={[0, 0, 22]}
+      fontSize={0.6}
+      color="#60a5fa"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.03}
+      outlineColor="#000000"
+      outlineOpacity={0.6}
+    >
+      {z}
+    </Text>
+  </>
+);
+
 type Graph3DViewerProps = {
   graphData: Graph3DData;
   selectedNodeId: string | null;
   onNodeSelect: (nodeId: string) => void;
   onPaneClick: () => void;
+  axisLabels?: { x: string; y: string; z: string } | null;
 };
 
 export const Graph3DViewer = ({
@@ -364,6 +412,7 @@ export const Graph3DViewer = ({
   selectedNodeId,
   onNodeSelect,
   onPaneClick,
+  axisLabels,
 }: Graph3DViewerProps) => {
   const [nodeHovered, setNodeHovered] = useState(false);
 
@@ -444,6 +493,10 @@ export const Graph3DViewer = ({
           />
         );
       })}
+
+      {axisLabels && (
+        <AxisLabels x={axisLabels.x} y={axisLabels.y} z={axisLabels.z} />
+      )}
 
       <OrbitControls
         enableDamping

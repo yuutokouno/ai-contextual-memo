@@ -1,1 +1,1 @@
-export { useGraphData, useGraph3DData } from "./graph-data";
+export { useGraphData, useGraph3DData, useCustomAxesGraph } from "./graph-data";
