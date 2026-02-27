@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.application.memo.edge_reason_usecase import EdgeReasonUsecase
+from app.application.memo.gap_detection_usecase import GapDetectionUsecase
 from app.application.memo.memo_usecase import GraphEdge as UsecaseGraphEdge
 from app.application.memo.memo_usecase import MemoUsecase
 from app.di.memo import container
@@ -13,6 +14,10 @@ from app.presentation.memo.schemas.memo_schemas import (
     CreateMemoRequest,
     CustomAxesRequest,
     EdgeReasonResponse,
+    GapDetectionRequest,
+    GapDetectionResponse,
+    GapSuggestionItem,
+    GapSuggestionResponse,
     Graph3DNodeResponse,
     Graph3DResponse,
     GraphEdgeResponse,
@@ -54,6 +59,10 @@ def get_memo_usecase() -> MemoUsecase:
 
 def get_edge_reason_usecase() -> EdgeReasonUsecase:
     return container.edge_reason_usecase
+
+
+def get_gap_detection_usecase() -> GapDetectionUsecase:
+    return container.gap_detection_usecase
 
 
 @app.post("/memos", response_model=MemoResponse, status_code=201)
@@ -258,3 +267,29 @@ def remove_manual_edge(
     deleted = usecase.remove_manual_edge(request.source_id, request.target_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Manual edge not found")
+
+
+@app.post("/memos/graph/gaps", response_model=GapDetectionResponse)
+def detect_gaps(
+    body: GapDetectionRequest | None = None,
+    usecase: GapDetectionUsecase = Depends(get_gap_detection_usecase),
+) -> GapDetectionResponse:
+    max_pairs = body.max_pairs if body else 5
+    gaps = usecase.detect_gaps(max_pairs=max_pairs)
+    return GapDetectionResponse(
+        gaps=[
+            GapSuggestionResponse(
+                source_id=g.source_id,
+                target_id=g.target_id,
+                similarity=g.similarity,
+                suggestions=[
+                    GapSuggestionItem(
+                        title=s["title"],
+                        description=s["description"],
+                    )
+                    for s in g.suggestions
+                ],
+            )
+            for g in gaps
+        ]
+    )

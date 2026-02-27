@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 from app.application.folder.folder_usecase import FolderUsecase
 from app.application.memo.edge_reason_usecase import EdgeReasonUsecase
+from app.application.memo.gap_detection_usecase import GapDetectionUsecase
 from app.application.memo.memo_usecase import MemoUsecase
 from app.application.tag.tag_usecase import TagUsecase
 from app.domain.folder.repositories.folder_repository import IFolderRepository
@@ -116,6 +117,11 @@ class Container:
         self._edge_reason_usecase = EdgeReasonUsecase(
             repository=self._repository, ai_client=self._ai_client
         )
+        self._gap_detection_usecase = GapDetectionUsecase(
+            repository=self._repository,
+            ai_client=self._ai_client,
+            embedding_client=self._embedding_client,
+        )
 
     @property
     def memo_usecase(self) -> MemoUsecase:
@@ -132,6 +138,10 @@ class Container:
     @property
     def edge_reason_usecase(self) -> EdgeReasonUsecase:
         return self._edge_reason_usecase
+
+    @property
+    def gap_detection_usecase(self) -> GapDetectionUsecase:
+        return self._gap_detection_usecase
 
 
 container = Container()

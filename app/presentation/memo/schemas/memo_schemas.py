@@ -92,3 +92,23 @@ class ManualEdgeResponse(BaseModel):
     source_id: UUID
     target_id: UUID
     created_at: datetime
+
+
+class GapDetectionRequest(BaseModel):
+    max_pairs: int = 5
+
+
+class GapSuggestionItem(BaseModel):
+    title: str
+    description: str
+
+
+class GapSuggestionResponse(BaseModel):
+    source_id: UUID
+    target_id: UUID
+    similarity: float
+    suggestions: list[GapSuggestionItem]
+
+
+class GapDetectionResponse(BaseModel):
+    gaps: list[GapSuggestionResponse]

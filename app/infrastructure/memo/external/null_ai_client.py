@@ -24,3 +24,8 @@ class NullAIClient(IAIClient):
         self, memo_a_content: str, memo_b_content: str
     ) -> str:
         return "関連性の説明はAIクライアントが必要です"
+
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]:
+        return []

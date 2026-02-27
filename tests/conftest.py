@@ -31,6 +31,11 @@ class StubAIClient(IAIClient):
     ) -> str:
         return "テスト用の接続理由"
 
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]:
+        return [{"title": "テスト中間知識", "description": "テスト用の説明"}]
+
 
 class FailingAIClient(IAIClient):
     """AI client that always raises an error for error handling tests."""
@@ -46,6 +51,11 @@ class FailingAIClient(IAIClient):
     def explain_connection(
         self, memo_a_content: str, memo_b_content: str
     ) -> str:
+        raise RuntimeError("AI service unavailable")
+
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]:
         raise RuntimeError("AI service unavailable")
 
 

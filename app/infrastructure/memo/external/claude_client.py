@@ -35,6 +35,16 @@ EXPLAIN_CONNECTION_SYSTEM_PROMPT = (
     "説明文のみを返し、それ以外のテキストは含めないでください。"
 )
 
+GAP_KNOWLEDGE_SYSTEM_PROMPT = (
+    "あなたは優秀な知識分析アシスタントです。"
+    "以下の2つのメモの間にある知識ギャップを分析してください。"
+    "これらのメモを繋ぐ中間的な知識トピックを1〜3個提案してください。"
+    "JSON配列で返してください: "
+    '[{"title": "トピック名", '
+    '"description": "なぜこの知識が必要かの説明"}]'
+    "JSON配列のみを返し、それ以外のテキストは含めないでください。"
+)
+
 MODEL = "claude-haiku-4-5-20251001"
 
 
@@ -57,6 +67,34 @@ def _extract_json(text: str) -> dict:  # type: ignore[type-arg]
         return json.loads(match.group(0))  # type: ignore[no-any-return]
 
     msg = f"No valid JSON found in response: {text[:200]}"
+    raise ValueError(msg)
+
+
+def _extract_json_array(text: str) -> list[dict[str, str]]:
+    """Extract JSON array from text that may contain markdown fences."""
+    # Try direct parse first
+    try:
+        result = json.loads(text)
+        if isinstance(result, list):
+            return result
+    except json.JSONDecodeError:
+        pass
+
+    # Try extracting from markdown code block
+    match = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+    if match:
+        result = json.loads(match.group(1))
+        if isinstance(result, list):
+            return result
+
+    # Try finding first [ ... ]
+    match = re.search(r"\[.*\]", text, re.DOTALL)
+    if match:
+        result = json.loads(match.group(0))
+        if isinstance(result, list):
+            return result
+
+    msg = f"No valid JSON array found in response: {text[:200]}"
     raise ValueError(msg)
 
 
@@ -147,3 +185,22 @@ class ClaudeClient(IAIClient):
             raise TypeError(msg)
 
         return first_block.text.strip()
+
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]:
+        user_message = f"メモA: {memo_a_content}\nメモB: {memo_b_content}"
+
+        response = self._client.messages.create(
+            model=MODEL,
+            max_tokens=1024,
+            system=GAP_KNOWLEDGE_SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": user_message}],
+        )
+
+        first_block = response.content[0]
+        if not isinstance(first_block, TextBlock):
+            msg = f"Expected TextBlock, got {type(first_block).__name__}"
+            raise TypeError(msg)
+
+        return _extract_json_array(first_block.text)

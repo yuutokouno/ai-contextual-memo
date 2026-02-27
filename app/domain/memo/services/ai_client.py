@@ -35,3 +35,8 @@ class IAIClient(ABC):
     def explain_connection(
         self, memo_a_content: str, memo_b_content: str
     ) -> str: ...
+
+    @abstractmethod
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]: ...
