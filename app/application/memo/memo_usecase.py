@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
+from app.domain.memo.entities.manual_edge import ManualEdge
 from app.domain.memo.entities.memo import Memo
+from app.domain.memo.repositories.manual_edge_repository import IManualEdgeRepository
 from app.domain.memo.repositories.memo_repository import IMemoRepository
 from app.domain.memo.services.ai_client import IAIClient, SearchResult
 from app.domain.memo.services.embedding_client import IEmbeddingClient
@@ -33,6 +35,7 @@ class GraphEdge:
     source: str
     target: str
     similarity: float
+    is_manual: bool = False
 
 
 @dataclass
@@ -73,11 +76,13 @@ class MemoUsecase:
         ai_client: IAIClient,
         embedding_client: IEmbeddingClient | None = None,
         tag_repository: ITagRepository | None = None,
+        manual_edge_repository: IManualEdgeRepository | None = None,
     ) -> None:
         self._repository = repository
         self._ai_client = ai_client
         self._embedding_client = embedding_client
         self._tag_repository = tag_repository
+        self._manual_edge_repository = manual_edge_repository
 
     def _fetch_existing_tag_names(self) -> list[str] | None:
         """Fetch all tag names from the tag repository, if available."""
@@ -155,6 +160,65 @@ class MemoUsecase:
 
         return self._ai_client.search_memos(query, relevant_memos)
 
+    def add_manual_edge(self, source_id: UUID, target_id: UUID) -> ManualEdge:
+        """Create a manual edge between two memos."""
+        if self._manual_edge_repository is None:
+            msg = "Manual edge repository is not configured"
+            raise RuntimeError(msg)
+
+        edge = ManualEdge(source_id=source_id, target_id=target_id)
+        self._manual_edge_repository.save(edge)
+        logger.info("Manual edge created: %s <-> %s", source_id, target_id)
+        return edge
+
+    def remove_manual_edge(self, source_id: UUID, target_id: UUID) -> bool:
+        """Delete a manual edge between two memos."""
+        if self._manual_edge_repository is None:
+            msg = "Manual edge repository is not configured"
+            raise RuntimeError(msg)
+
+        deleted = self._manual_edge_repository.delete(source_id, target_id)
+        if deleted:
+            logger.info("Manual edge deleted: %s <-> %s", source_id, target_id)
+        return deleted
+
+    def get_manual_edges(self) -> list[ManualEdge]:
+        """Return all manual edges."""
+        if self._manual_edge_repository is None:
+            return []
+        return self._manual_edge_repository.get_all()
+
+    def _build_manual_graph_edges(self) -> list[GraphEdge]:
+        """Convert manual edges to GraphEdge format for merging."""
+        manual_edges = self.get_manual_edges()
+        return [
+            GraphEdge(
+                source=str(edge.source_id),
+                target=str(edge.target_id),
+                similarity=1.0,
+                is_manual=True,
+            )
+            for edge in manual_edges
+        ]
+
+    def _merge_edges(
+        self, computed_edges: list[GraphEdge], manual_edges: list[GraphEdge]
+    ) -> list[GraphEdge]:
+        """Merge computed and manual edges, avoiding duplicates."""
+        existing_pairs: set[tuple[str, str]] = set()
+        for edge in computed_edges:
+            pair = tuple(sorted([edge.source, edge.target]))
+            existing_pairs.add((pair[0], pair[1]))
+
+        merged = list(computed_edges)
+        for edge in manual_edges:
+            pair = tuple(sorted([edge.source, edge.target]))
+            if (pair[0], pair[1]) not in existing_pairs:
+                merged.append(edge)
+                existing_pairs.add((pair[0], pair[1]))
+
+        return merged
+
     def _get_threshold(self, threshold: float | None) -> float:
         if threshold is not None:
             return threshold
@@ -198,7 +262,9 @@ class MemoUsecase:
             for m in memos_with_embedding
         ]
 
-        edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        computed_edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        manual_edges = self._build_manual_graph_edges()
+        edges = self._merge_edges(computed_edges, manual_edges)
         return GraphData(nodes=nodes, edges=edges)
 
     def get_graph_3d_custom_axes(
@@ -242,7 +308,9 @@ class MemoUsecase:
             if m.embedding is not None
         ]
 
-        edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        computed_edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        manual_edges = self._build_manual_graph_edges()
+        edges = self._merge_edges(computed_edges, manual_edges)
         return Graph3DData(nodes=nodes, edges=edges)
 
     @staticmethod
@@ -298,5 +366,7 @@ class MemoUsecase:
             for m, pos in zip(memos_with_embedding, positions, strict=True)
         ]
 
-        edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        computed_edges = self._compute_edges(memos_with_embedding, resolved_threshold)
+        manual_edges = self._build_manual_graph_edges()
+        edges = self._merge_edges(computed_edges, manual_edges)
         return Graph3DData(nodes=nodes, edges=edges)

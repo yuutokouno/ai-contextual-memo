@@ -43,6 +43,7 @@ class GraphEdgeResponse(BaseModel):
     source: str
     target: str
     similarity: float
+    is_manual: bool = False
 
 
 class GraphResponse(BaseModel):
@@ -80,3 +81,14 @@ class EdgeReasonResponse(BaseModel):
     source_id: UUID
     target_id: UUID
     reason: str
+
+
+class ManualEdgeRequest(BaseModel):
+    source_id: UUID
+    target_id: UUID
+
+
+class ManualEdgeResponse(BaseModel):
+    source_id: UUID
+    target_id: UUID
+    created_at: datetime

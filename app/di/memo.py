@@ -20,6 +20,9 @@ from app.infrastructure.folder.in_memory_folder_repository import (
     InMemoryFolderRepository,
 )
 from app.infrastructure.memo.db.database import create_session_factory
+from app.infrastructure.memo.db.repositories.in_memory_manual_edge_repository import (
+    InMemoryManualEdgeRepository,
+)
 from app.infrastructure.memo.db.repositories.in_memory_memo_repository import (
     InMemoryMemoRepository,
 )
@@ -100,11 +103,13 @@ class Container:
 
         self._ai_client = ClaudeClient(api_key=api_key)
         self._embedding_client = _create_embedding_client()
+        self._manual_edge_repository = InMemoryManualEdgeRepository()
         self._memo_usecase = MemoUsecase(
             repository=self._repository,
             ai_client=self._ai_client,
             embedding_client=self._embedding_client,
             tag_repository=self._tag_repository,
+            manual_edge_repository=self._manual_edge_repository,
         )
         self._tag_usecase = TagUsecase(repository=self._tag_repository)
         self._folder_usecase = FolderUsecase(repository=self._folder_repository)

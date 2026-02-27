@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.application.memo.edge_reason_usecase import EdgeReasonUsecase
+from app.application.memo.memo_usecase import GraphEdge as UsecaseGraphEdge
 from app.application.memo.memo_usecase import MemoUsecase
 from app.di.memo import container
 from app.infrastructure.memo.external.pca_reducer import reduce_to_3d
@@ -17,6 +18,8 @@ from app.presentation.memo.schemas.memo_schemas import (
     GraphEdgeResponse,
     GraphNodeResponse,
     GraphResponse,
+    ManualEdgeRequest,
+    ManualEdgeResponse,
     MemoResponse,
     Position3DResponse,
     SearchRequest,
@@ -87,6 +90,17 @@ def get_memos(
     ]
 
 
+def _to_edge_response(
+    e: UsecaseGraphEdge,
+) -> GraphEdgeResponse:
+    return GraphEdgeResponse(
+        source=e.source,
+        target=e.target,
+        similarity=e.similarity,
+        is_manual=e.is_manual,
+    )
+
+
 @app.get("/memos/graph", response_model=GraphResponse)
 def get_graph(
     usecase: MemoUsecase = Depends(get_memo_usecase),
@@ -103,10 +117,7 @@ def get_graph(
             )
             for n in graph.nodes
         ],
-        edges=[
-            GraphEdgeResponse(source=e.source, target=e.target, similarity=e.similarity)
-            for e in graph.edges
-        ],
+        edges=[_to_edge_response(e) for e in graph.edges],
     )
 
 
@@ -131,10 +142,7 @@ def get_graph_3d(
             )
             for n in graph.nodes
         ],
-        edges=[
-            GraphEdgeResponse(source=e.source, target=e.target, similarity=e.similarity)
-            for e in graph.edges
-        ],
+        edges=[_to_edge_response(e) for e in graph.edges],
     )
 
 
@@ -162,12 +170,7 @@ def get_graph_3d_custom_axes(
             )
             for n in graph.nodes
         ],
-        edges=[
-            GraphEdgeResponse(
-                source=e.source, target=e.target, similarity=e.similarity
-            )
-            for e in graph.edges
-        ],
+        edges=[_to_edge_response(e) for e in graph.edges],
     )
 
 
@@ -232,3 +235,26 @@ def get_edge_reason(
     return EdgeReasonResponse(
         source_id=source_id, target_id=target_id, reason=reason
     )
+
+
+@app.post("/memos/edges/manual", response_model=ManualEdgeResponse, status_code=201)
+def add_manual_edge(
+    request: ManualEdgeRequest,
+    usecase: MemoUsecase = Depends(get_memo_usecase),
+) -> ManualEdgeResponse:
+    edge = usecase.add_manual_edge(request.source_id, request.target_id)
+    return ManualEdgeResponse(
+        source_id=edge.source_id,
+        target_id=edge.target_id,
+        created_at=edge.created_at,
+    )
+
+
+@app.delete("/memos/edges/manual", status_code=204)
+def remove_manual_edge(
+    request: ManualEdgeRequest,
+    usecase: MemoUsecase = Depends(get_memo_usecase),
+) -> None:
+    deleted = usecase.remove_manual_edge(request.source_id, request.target_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Manual edge not found")
