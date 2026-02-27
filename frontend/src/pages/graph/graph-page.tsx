@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
-import { Loader2, FileText } from "lucide-react";
+import { Loader2, FileText, Plus } from "lucide-react";
 import {
   useGraphData,
   useGraph3DData,
@@ -12,6 +12,7 @@ import {
   NodeDetailPanel,
   ViewToggle,
   AxisSelector,
+  CreateMemoDialog,
 } from "@/widgets/graph";
 import type { GraphNode, Graph3DNode } from "@/entities/graph";
 
@@ -28,6 +29,7 @@ export const GraphPage = () => {
   const { data: graphData, isLoading: isLoading2D } = useGraphData();
   const { data: graph3DData, isLoading: isLoading3D } = useGraph3DData();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [customAxes, setCustomAxes] = useState<CustomAxesState>({
     x: null,
     y: null,
@@ -174,6 +176,20 @@ export const GraphPage = () => {
           onNodeFocus={handleNodeSelect}
         />
       )}
+
+      {/* Floating create button */}
+      <button
+        onClick={() => setIsCreateDialogOpen(true)}
+        className="absolute bottom-4 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 transition-colors cursor-pointer"
+        aria-label="新しいメモを作成"
+      >
+        <Plus size={24} />
+      </button>
+
+      <CreateMemoDialog
+        isOpen={isCreateDialogOpen}
+        onClose={() => setIsCreateDialogOpen(false)}
+      />
     </div>
   );
 };
