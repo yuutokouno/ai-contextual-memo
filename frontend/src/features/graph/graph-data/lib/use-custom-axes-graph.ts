@@ -7,14 +7,18 @@ type CustomAxesParams = {
   zAxis: string;
 };
 
-export const useCustomAxesGraph = (params: CustomAxesParams | null) => {
+export const useCustomAxesGraph = (
+  params: CustomAxesParams | null,
+  folderId?: string | null,
+) => {
   return useQuery({
-    queryKey: ["graph3d", "custom-axes", params],
+    queryKey: ["graph3d", "custom-axes", params, folderId ?? null],
     queryFn: () =>
       graphApi.getGraph3DCustomAxes(
         params!.xAxis,
         params!.yAxis,
         params!.zAxis,
+        folderId,
       ),
     enabled: params !== null,
   });

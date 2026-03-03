@@ -6,12 +6,16 @@ import type {
 } from "@/entities/graph/model";
 
 export const graphApi = {
-  getGraph: async (): Promise<GraphData> => {
-    const { data } = await apiClient.get<GraphData>("/memos/graph");
+  getGraph: async (folderId?: string | null): Promise<GraphData> => {
+    const params = folderId ? { folder_id: folderId } : {};
+    const { data } = await apiClient.get<GraphData>("/memos/graph", { params });
     return data;
   },
-  getGraph3D: async (): Promise<Graph3DData> => {
-    const { data } = await apiClient.get<Graph3DData>("/memos/graph/3d");
+  getGraph3D: async (folderId?: string | null): Promise<Graph3DData> => {
+    const params = folderId ? { folder_id: folderId } : {};
+    const { data } = await apiClient.get<Graph3DData>("/memos/graph/3d", {
+      params,
+    });
     return data;
   },
 
@@ -19,6 +23,7 @@ export const graphApi = {
     xAxis: string,
     yAxis: string,
     zAxis: string,
+    folderId?: string | null,
   ): Promise<Graph3DData> => {
     const { data } = await apiClient.post<Graph3DData>(
       "/memos/graph/3d/custom-axes",
@@ -26,6 +31,7 @@ export const graphApi = {
         x_axis: xAxis,
         y_axis: yAxis,
         z_axis: zAxis,
+        folder_id: folderId ?? null,
       },
     );
     return data;
