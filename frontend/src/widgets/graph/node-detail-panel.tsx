@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2, Sparkles, Link } from "lucide-react";
+import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2, Sparkles, Link, ExternalLink } from "lucide-react";
 import type { GraphNode, GraphEdge } from "@/entities/graph";
 import { getEdgeStrength } from "@/shared/lib";
 import { useUpdateMemo } from "@/features/memo/update-memo";
@@ -24,6 +24,7 @@ type NodeDetailPanelProps = {
   onClose: () => void;
   onNodeFocus: (nodeId: string) => void;
   onStartConnection?: (nodeId: string) => void;
+  onNavigateToMemo?: (memoId: string) => void;
 };
 
 export const NodeDetailPanel = ({
@@ -33,6 +34,7 @@ export const NodeDetailPanel = ({
   onClose,
   onNodeFocus,
   onStartConnection,
+  onNavigateToMemo,
 }: NodeDetailPanelProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(node.content);
@@ -268,9 +270,9 @@ export const NodeDetailPanel = ({
             </div>
           </div>
 
-          {/* Start connection button */}
-          {onStartConnection && (
-            <div>
+          {/* Action buttons */}
+          <div className="flex flex-wrap gap-2">
+            {onStartConnection && (
               <button
                 onClick={() => {
                   onStartConnection(node.id);
@@ -281,8 +283,17 @@ export const NodeDetailPanel = ({
                 <Link size={12} />
                 手動接続を開始
               </button>
-            </div>
-          )}
+            )}
+            {onNavigateToMemo && (
+              <button
+                onClick={() => onNavigateToMemo(node.id)}
+                className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors cursor-pointer"
+              >
+                <ExternalLink size={12} />
+                メモ一覧で表示
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5 text-xs text-white/30">
             <Clock size={12} />

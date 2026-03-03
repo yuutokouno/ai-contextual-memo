@@ -5,3 +5,4 @@ export { ViewToggle } from "./view-toggle";
 export { AxisSelector } from "./axis-selector";
 export { CreateMemoDialog } from "./create-memo-dialog";
 export { GapSuggestionsPanel } from "./gap-suggestions-panel";
+export { NodeHoverPreview } from "./node-hover-preview";

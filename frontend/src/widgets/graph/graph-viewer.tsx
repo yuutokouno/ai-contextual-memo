@@ -48,6 +48,11 @@ function getNodeLabel(tags: string[], label: string): string {
   return label.length > 15 ? label.slice(0, 15) + "..." : label;
 }
 
+type HoverInfo = {
+  nodeId: string;
+  position: { x: number; y: number };
+};
+
 type GraphViewerProps = {
   graphData: GraphData;
   selectedNodeId: string | null;
@@ -55,6 +60,7 @@ type GraphViewerProps = {
   onPaneClick: () => void;
   pendingConnectionNodeId?: string | null;
   onShiftClick?: (nodeId: string) => void;
+  onNodeHover?: (info: HoverInfo | null) => void;
 };
 
 export const GraphViewer = ({
@@ -64,6 +70,7 @@ export const GraphViewer = ({
   onPaneClick,
   pendingConnectionNodeId,
   onShiftClick,
+  onNodeHover,
 }: GraphViewerProps) => {
   const connectedNodeIds = useMemo(() => {
     if (!selectedNodeId) return new Set<string>();
@@ -176,11 +183,30 @@ export const GraphViewer = ({
     [onNodeSelect, onShiftClick],
   );
 
+  const handleNodeMouseEnter: NodeMouseHandler = useCallback(
+    (event, node) => {
+      onNodeHover?.({
+        nodeId: node.id,
+        position: { x: event.clientX, y: event.clientY },
+      });
+    },
+    [onNodeHover],
+  );
+
+  const handleNodeMouseLeave: NodeMouseHandler = useCallback(
+    () => {
+      onNodeHover?.(null);
+    },
+    [onNodeHover],
+  );
+
   return (
     <ReactFlow
       nodes={flowNodes}
       edges={flowEdges}
       onNodeClick={handleNodeClick}
+      onNodeMouseEnter={handleNodeMouseEnter}
+      onNodeMouseLeave={handleNodeMouseLeave}
       onPaneClick={onPaneClick}
       colorMode={COLOR_MODE}
       fitView

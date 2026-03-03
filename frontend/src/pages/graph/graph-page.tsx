@@ -18,6 +18,7 @@ import {
   AxisSelector,
   CreateMemoDialog,
   GapSuggestionsPanel,
+  NodeHoverPreview,
 } from "@/widgets/graph";
 import { FolderTreeSidebar } from "@/widgets/folder/folder-tree";
 import type { GraphNode, Graph3DNode, GapResult, GapSuggestion } from "@/entities/graph";
@@ -30,7 +31,11 @@ type CustomAxesState = {
   z: string | null;
 };
 
-export const GraphPage = () => {
+type GraphPageProps = {
+  onNavigateToMemo?: (memoId: string) => void;
+};
+
+export const GraphPage = ({ onNavigateToMemo }: GraphPageProps) => {
   const [viewMode, setViewMode] = useState<ViewMode>("2d");
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const { data: graphData, isLoading: isLoading2D } = useGraphData(selectedFolderId);
@@ -49,6 +54,12 @@ export const GraphPage = () => {
   });
 
   const { data: tags } = useTagList();
+
+  // Hover preview
+  const [hoverInfo, setHoverInfo] = useState<{
+    nodeId: string;
+    position: { x: number; y: number };
+  } | null>(null);
 
   // Gap detection
   const gapDetection = useGapDetection();
@@ -164,6 +175,11 @@ export const GraphPage = () => {
 
   const selectedNode =
     panelNodes.find((n) => n.id === selectedNodeId) ?? null;
+
+  const hoveredNode = useMemo(() => {
+    if (!hoverInfo) return null;
+    return panelNodes.find((n) => n.id === hoverInfo.nodeId) ?? null;
+  }, [hoverInfo, panelNodes]);
 
   const handleNodeSelect = useCallback((nodeId: string) => {
     setSelectedNodeId((prev) => (prev === nodeId ? null : nodeId));
@@ -361,6 +377,7 @@ export const GraphPage = () => {
           onPaneClick={handlePaneClick}
           pendingConnectionNodeId={pendingConnectionNodeId}
           onShiftClick={handleShiftClick}
+          onNodeHover={setHoverInfo}
         />
       )}
 
@@ -384,6 +401,15 @@ export const GraphPage = () => {
           onClose={() => setSelectedNodeId(null)}
           onNodeFocus={handleNodeSelect}
           onStartConnection={handleStartConnection}
+          onNavigateToMemo={onNavigateToMemo}
+        />
+      )}
+
+      {/* Hover preview tooltip */}
+      {hoveredNode && hoverInfo && !selectedNode && (
+        <NodeHoverPreview
+          node={hoveredNode}
+          position={hoverInfo.position}
         />
       )}
 

@@ -252,7 +252,15 @@ const MemoCard = ({ memo, isHighlighted, onTagClick }: MemoCardProps) => {
 
 const UNCATEGORIZED_FOLDER_ID = "__uncategorized__";
 
-export const MemoPage = () => {
+type MemoPageProps = {
+  focusMemoId?: string | null;
+  onFocusHandled?: () => void;
+};
+
+export const MemoPage = ({
+  focusMemoId,
+  onFocusHandled,
+}: MemoPageProps) => {
   const [content, setContent] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
@@ -289,10 +297,19 @@ export const MemoPage = () => {
     return result;
   }, [memos, selectedFolderId, activeTag]);
 
-  const highlightedIds = useMemo(
-    () => new Set(searchResult?.related_memo_ids ?? []),
-    [searchResult],
-  );
+  const highlightedIds = useMemo(() => {
+    const ids = new Set(searchResult?.related_memo_ids ?? []);
+    if (focusMemoId) ids.add(focusMemoId);
+    return ids;
+  }, [searchResult, focusMemoId]);
+
+  // Clear focusMemoId after scroll completes
+  useEffect(() => {
+    if (focusMemoId && onFocusHandled) {
+      const timer = setTimeout(() => onFocusHandled(), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [focusMemoId, onFocusHandled]);
 
   const handleCreate = () => {
     if (!content.trim()) return;
