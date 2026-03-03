@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2, Sparkles } from "lucide-react";
+import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2, Sparkles, Link } from "lucide-react";
 import type { GraphNode, GraphEdge } from "@/entities/graph";
 import { getEdgeStrength } from "@/shared/lib";
 import { useUpdateMemo } from "@/features/memo/update-memo";
@@ -23,6 +23,7 @@ type NodeDetailPanelProps = {
   allNodes: GraphNode[];
   onClose: () => void;
   onNodeFocus: (nodeId: string) => void;
+  onStartConnection?: (nodeId: string) => void;
 };
 
 export const NodeDetailPanel = ({
@@ -31,6 +32,7 @@ export const NodeDetailPanel = ({
   allNodes,
   onClose,
   onNodeFocus,
+  onStartConnection,
 }: NodeDetailPanelProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(node.content);
@@ -265,6 +267,22 @@ export const NodeDetailPanel = ({
               )}
             </div>
           </div>
+
+          {/* Start connection button */}
+          {onStartConnection && (
+            <div>
+              <button
+                onClick={() => {
+                  onStartConnection(node.id);
+                  onClose();
+                }}
+                className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs text-amber-300/70 hover:text-amber-300 hover:bg-amber-500/10 transition-colors cursor-pointer"
+              >
+                <Link size={12} />
+                手動接続を開始
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center gap-1.5 text-xs text-white/30">
             <Clock size={12} />

@@ -53,6 +53,8 @@ type GraphViewerProps = {
   selectedNodeId: string | null;
   onNodeSelect: (nodeId: string) => void;
   onPaneClick: () => void;
+  pendingConnectionNodeId?: string | null;
+  onShiftClick?: (nodeId: string) => void;
 };
 
 export const GraphViewer = ({
@@ -60,6 +62,8 @@ export const GraphViewer = ({
   selectedNodeId,
   onNodeSelect,
   onPaneClick,
+  pendingConnectionNodeId,
+  onShiftClick,
 }: GraphViewerProps) => {
   const connectedNodeIds = useMemo(() => {
     if (!selectedNodeId) return new Set<string>();
@@ -82,7 +86,20 @@ export const GraphViewer = ({
       const color = getNodeColor(n.tags, n.color);
       const isSelected = n.id === selectedNodeId;
       const isConnected = connectedNodeIds.has(n.id);
+      const isPending = n.id === pendingConnectionNodeId;
       const isDimmed = selectedNodeId !== null && !isSelected && !isConnected;
+
+      const border = isPending
+        ? "2px solid rgba(251, 191, 36, 0.9)"
+        : isSelected
+          ? "2px solid rgba(129, 140, 248, 0.9)"
+          : `1px solid ${color.border}`;
+
+      const boxShadow = isPending
+        ? "0 0 16px rgba(251, 191, 36, 0.4)"
+        : isSelected
+          ? "0 0 16px rgba(99, 102, 241, 0.4)"
+          : "none";
 
       return {
         id: n.id,
@@ -94,19 +111,15 @@ export const GraphViewer = ({
         style: {
           background: color.bg,
           color: "#ffffff",
-          border: isSelected
-            ? "2px solid rgba(129, 140, 248, 0.9)"
-            : `1px solid ${color.border}`,
+          border,
           borderRadius: "8px",
           padding: "6px 10px",
           fontSize: "12px",
           fontWeight: 500,
           width: 120,
           textAlign: "center" as const,
-          opacity: isDimmed ? 0.3 : 1,
-          boxShadow: isSelected
-            ? "0 0 16px rgba(99, 102, 241, 0.4)"
-            : "none",
+          opacity: isDimmed && !isPending ? 0.3 : 1,
+          boxShadow,
           transition: "opacity 0.2s, border 0.2s, box-shadow 0.2s",
         },
       };
@@ -150,13 +163,17 @@ export const GraphViewer = ({
     });
 
     return { flowNodes: nodes, flowEdges: edges };
-  }, [graphData, selectedNodeId, connectedNodeIds]);
+  }, [graphData, selectedNodeId, connectedNodeIds, pendingConnectionNodeId]);
 
   const handleNodeClick: NodeMouseHandler = useCallback(
-    (_event, node) => {
-      onNodeSelect(node.id);
+    (event, node) => {
+      if (event.shiftKey && onShiftClick) {
+        onShiftClick(node.id);
+      } else {
+        onNodeSelect(node.id);
+      }
     },
-    [onNodeSelect],
+    [onNodeSelect, onShiftClick],
   );
 
   return (

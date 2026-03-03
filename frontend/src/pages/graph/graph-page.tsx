@@ -174,6 +174,11 @@ export const GraphPage = () => {
     setPendingConnectionNodeId(null);
   }, []);
 
+  const handleStartConnection = useCallback((nodeId: string) => {
+    setPendingConnectionNodeId(nodeId);
+    setSelectedNodeId(null);
+  }, []);
+
   const handleShiftClick = useCallback(
     (nodeId: string) => {
       if (pendingConnectionNodeId === null) {
@@ -354,6 +359,8 @@ export const GraphPage = () => {
           selectedNodeId={selectedNodeId}
           onNodeSelect={handleNodeSelect}
           onPaneClick={handlePaneClick}
+          pendingConnectionNodeId={pendingConnectionNodeId}
+          onShiftClick={handleShiftClick}
         />
       )}
 
@@ -376,6 +383,7 @@ export const GraphPage = () => {
           allNodes={panelNodes}
           onClose={() => setSelectedNodeId(null)}
           onNodeFocus={handleNodeSelect}
+          onStartConnection={handleStartConnection}
         />
       )}
 
