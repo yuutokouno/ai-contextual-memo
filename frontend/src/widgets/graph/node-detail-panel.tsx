@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2 } from "lucide-react";
+import { X, Tag, Clock, Share2, Pencil, Trash2, Loader2, Sparkles } from "lucide-react";
 import type { GraphNode, GraphEdge } from "@/entities/graph";
 import { getEdgeStrength } from "@/shared/lib";
 import { useUpdateMemo } from "@/features/memo/update-memo";
 import { useDeleteMemo } from "@/features/memo/delete-memo";
+import { useAnalyzeMemo } from "@/features/memo/analyze-memo";
 
 type RelatedNode = {
   node: GraphNode;
@@ -31,6 +32,7 @@ export const NodeDetailPanel = ({
 
   const updateMemo = useUpdateMemo();
   const deleteMemo = useDeleteMemo();
+  const analyzeMemo = useAnalyzeMemo();
 
   const relatedNodes = useMemo(() => {
     const related: RelatedNode[] = [];
@@ -207,6 +209,26 @@ export const NodeDetailPanel = ({
               </div>
             </div>
           )}
+
+          {/* AI Analysis button */}
+          <div>
+            <button
+              onClick={() => analyzeMemo.mutate(node.id)}
+              disabled={analyzeMemo.isPending}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-50 ${
+                node.tags.length > 0
+                  ? "text-white/40 hover:text-white/70 hover:bg-white/5"
+                  : "bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/20"
+              }`}
+            >
+              {analyzeMemo.isPending ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <Sparkles size={12} />
+              )}
+              {node.tags.length > 0 ? "再解析" : "AI 解析"}
+            </button>
+          </div>
 
           <div className="flex items-center gap-1.5 text-xs text-white/30">
             <Clock size={12} />

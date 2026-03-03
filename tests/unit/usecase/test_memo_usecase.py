@@ -22,12 +22,12 @@ def usecase(repository: IMemoRepository, stub_ai_client: StubAIClient) -> MemoUs
 
 @pytest.mark.unit
 class TestCreateMemo:
-    def test_メモ作成時にAI解析結果が反映される(self, usecase: MemoUsecase) -> None:
+    def test_メモ作成時にsummaryとtagsは空(self, usecase: MemoUsecase) -> None:
         memo = usecase.create_memo("Python is great")
 
         assert memo.content == "Python is great"
-        assert memo.summary is not None
-        assert len(memo.tags) > 0
+        assert memo.summary is None
+        assert memo.tags == []
 
     def test_メモ作成後にリポジトリに保存される(
         self, usecase: MemoUsecase, repository: InMemoryMemoRepository
@@ -37,19 +37,6 @@ class TestCreateMemo:
         stored = repository.get_by_id(memo.id)
         assert stored is not None
         assert stored.content == "saved content"
-
-    def test_AI障害時にエラーが伝播する(
-        self,
-        repository: InMemoryMemoRepository,
-        failing_ai_client: FailingAIClient,
-    ) -> None:
-        usecase = MemoUsecase(repository=repository, ai_client=failing_ai_client)
-
-        with pytest.raises(RuntimeError, match="AI service unavailable"):
-            usecase.create_memo("will fail")
-
-        assert repository.get_all() == []
-
 
 @pytest.mark.unit
 class TestGetMemos:
@@ -78,14 +65,14 @@ class TestGetMemos:
 
 @pytest.mark.unit
 class TestUpdateMemo:
-    def test_メモ内容を更新するとAI再解析される(self, usecase: MemoUsecase) -> None:
+    def test_メモ内容更新時にAI解析は実行されない(self, usecase: MemoUsecase) -> None:
         memo = usecase.create_memo("original")
 
         updated = usecase.update_memo(memo.id, "updated content")
 
         assert updated is not None
         assert updated.content == "updated content"
-        assert updated.summary is not None
+        assert updated.summary is None
 
     def test_存在しないIDの更新はNoneを返す(self, usecase: MemoUsecase) -> None:
         result = usecase.update_memo(uuid4(), "content")

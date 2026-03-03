@@ -19,6 +19,7 @@ import { useMemoList } from "@/features/memo/memo-list";
 import { useSearchMemo } from "@/features/memo/search-memo";
 import { useUpdateMemo } from "@/features/memo/update-memo";
 import { useDeleteMemo } from "@/features/memo/delete-memo";
+import { useAnalyzeMemo } from "@/features/memo/analyze-memo";
 import { FolderTreeSidebar } from "@/widgets/folder";
 import type { Memo, SearchResult } from "@/entities/memo";
 
@@ -38,6 +39,7 @@ const MemoCard = ({ memo, isHighlighted, onTagClick }: MemoCardProps) => {
 
   const updateMemo = useUpdateMemo();
   const deleteMemo = useDeleteMemo();
+  const analyzeMemo = useAnalyzeMemo();
 
   const title =
     memo.summary ||
@@ -159,6 +161,26 @@ const MemoCard = ({ memo, isHighlighted, onTagClick }: MemoCardProps) => {
                   <p className="text-sm text-white/60 italic">{memo.summary}</p>
                 </div>
               )}
+
+              {/* AI Analysis button */}
+              <div className="mt-3">
+                <button
+                  onClick={() => analyzeMemo.mutate(memo.id)}
+                  disabled={analyzeMemo.isPending}
+                  className={`flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-40 ${
+                    memo.summary
+                      ? "text-white/30 hover:text-white/50 hover:bg-white/5"
+                      : "bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/20"
+                  }`}
+                >
+                  {analyzeMemo.isPending ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={12} />
+                  )}
+                  {memo.summary ? "再解析" : "AI 解析"}
+                </button>
+              </div>
 
               {memo.tags.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">

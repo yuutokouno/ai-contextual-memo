@@ -20,6 +20,7 @@ class MemoResponse(BaseModel):
 class UpdateMemoRequest(BaseModel):
     content: str | None = None
     folder_id: UUID | None = None
+    tags: list[str] | None = None
 
 
 class SearchRequest(BaseModel):
@@ -75,6 +76,7 @@ class CustomAxesRequest(BaseModel):
     x_axis: str
     y_axis: str
     z_axis: str
+    folder_id: str | None = None
 
 
 class EdgeReasonResponse(BaseModel):

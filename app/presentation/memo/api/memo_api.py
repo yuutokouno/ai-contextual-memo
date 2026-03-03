@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.application.memo.edge_reason_usecase import EdgeReasonUsecase
@@ -112,9 +112,10 @@ def _to_edge_response(
 
 @app.get("/memos/graph", response_model=GraphResponse)
 def get_graph(
+    folder_id: str | None = Query(None),
     usecase: MemoUsecase = Depends(get_memo_usecase),
 ) -> GraphResponse:
-    graph = usecase.get_graph_data()
+    graph = usecase.get_graph_data(folder_id=folder_id)
     return GraphResponse(
         nodes=[
             GraphNodeResponse(
@@ -132,9 +133,10 @@ def get_graph(
 
 @app.get("/memos/graph/3d", response_model=Graph3DResponse)
 def get_graph_3d(
+    folder_id: str | None = Query(None),
     usecase: MemoUsecase = Depends(get_memo_usecase),
 ) -> Graph3DResponse:
-    graph = usecase.get_graph_3d_data(reduce_fn=reduce_to_3d)
+    graph = usecase.get_graph_3d_data(reduce_fn=reduce_to_3d, folder_id=folder_id)
     return Graph3DResponse(
         nodes=[
             Graph3DNodeResponse(
@@ -161,7 +163,10 @@ def get_graph_3d_custom_axes(
     usecase: MemoUsecase = Depends(get_memo_usecase),
 ) -> Graph3DResponse:
     graph = usecase.get_graph_3d_custom_axes(
-        x_axis=body.x_axis, y_axis=body.y_axis, z_axis=body.z_axis
+        x_axis=body.x_axis,
+        y_axis=body.y_axis,
+        z_axis=body.z_axis,
+        folder_id=body.folder_id,
     )
     return Graph3DResponse(
         nodes=[
@@ -189,12 +194,32 @@ def update_memo(
     request: UpdateMemoRequest,
     usecase: MemoUsecase = Depends(get_memo_usecase),
 ) -> MemoResponse:
-    kwargs: dict[str, UUID | str | None] = {}
+    kwargs: dict[str, UUID | str | list[str] | None] = {}
     if request.content is not None:
         kwargs["content"] = request.content
     if "folder_id" in request.model_fields_set:
         kwargs["folder_id"] = request.folder_id
+    if request.tags is not None:
+        kwargs["tags"] = request.tags
     memo = usecase.update_memo(memo_id, **kwargs)  # type: ignore[arg-type]
+    if memo is None:
+        raise HTTPException(status_code=404, detail="Memo not found")
+    return MemoResponse(
+        id=memo.id,
+        content=memo.content,
+        summary=memo.summary,
+        tags=memo.tags,
+        folder_id=memo.folder_id,
+        created_at=memo.created_at,
+    )
+
+
+@app.post("/memos/{memo_id}/analyze", response_model=MemoResponse)
+def analyze_memo(
+    memo_id: UUID,
+    usecase: MemoUsecase = Depends(get_memo_usecase),
+) -> MemoResponse:
+    memo = usecase.analyze_memo(memo_id)
     if memo is None:
         raise HTTPException(status_code=404, detail="Memo not found")
     return MemoResponse(

@@ -96,11 +96,6 @@ class MemoUsecase:
     def create_memo(self, content: str) -> Memo:
         memo = Memo(content=content)
 
-        existing_tags = self._fetch_existing_tag_names()
-        analysis = self._ai_client.analyze_memo(content, existing_tags=existing_tags)
-        memo.summary = analysis.summary
-        memo.tags = analysis.tags
-
         if self._embedding_client is not None:
             memo.embedding = self._embedding_client.embed(content)
 
@@ -119,6 +114,7 @@ class MemoUsecase:
         memo_id: UUID,
         content: str | None = None,
         folder_id: UUID | None | object = _UNSET,
+        tags: list[str] | None = None,
     ) -> Memo | None:
         memo = self._repository.get_by_id(memo_id)
         if memo is None:
@@ -128,16 +124,13 @@ class MemoUsecase:
         if folder_id is not _UNSET:
             memo.folder_id = folder_id  # type: ignore[assignment]
 
-        # Re-analyze with AI only when content changes
+        # Update tags directly without re-analysis
+        if tags is not None:
+            memo.tags = tags
+
+        # Recalculate embedding when content changes (AI analysis is on-demand)
         if content is not None:
             memo.content = content
-            existing_tags = self._fetch_existing_tag_names()
-            analysis = self._ai_client.analyze_memo(
-                content, existing_tags=existing_tags
-            )
-            memo.summary = analysis.summary
-            memo.tags = analysis.tags
-
             if self._embedding_client is not None:
                 memo.embedding = self._embedding_client.embed(content)
 
@@ -150,6 +143,22 @@ class MemoUsecase:
         if deleted:
             logger.info("Memo deleted: id=%s", memo_id)
         return deleted
+
+    def analyze_memo(self, memo_id: UUID) -> Memo | None:
+        """Trigger AI analysis (summary + tags) for a specific memo."""
+        memo = self._repository.get_by_id(memo_id)
+        if memo is None:
+            return None
+
+        existing_tags = self._fetch_existing_tag_names()
+        analysis = self._ai_client.analyze_memo(
+            memo.content, existing_tags=existing_tags
+        )
+        memo.summary = analysis.summary
+        memo.tags = analysis.tags
+        self._repository.save(memo)
+        logger.info("Memo analyzed: id=%s", memo.id)
+        return memo
 
     def search_memos(self, query: str) -> SearchResult:
         if self._embedding_client is not None:
@@ -188,10 +197,16 @@ class MemoUsecase:
             return []
         return self._manual_edge_repository.get_all()
 
-    def _build_manual_graph_edges(self) -> list[GraphEdge]:
-        """Convert manual edges to GraphEdge format for merging."""
+    def _build_manual_graph_edges(
+        self, node_ids: set[str] | None = None
+    ) -> list[GraphEdge]:
+        """Convert manual edges to GraphEdge format for merging.
+
+        If *node_ids* is provided, only edges where both endpoints
+        belong to the set are returned (folder filtering).
+        """
         manual_edges = self.get_manual_edges()
-        return [
+        result = [
             GraphEdge(
                 source=str(edge.source_id),
                 target=str(edge.target_id),
@@ -200,6 +215,11 @@ class MemoUsecase:
             )
             for edge in manual_edges
         ]
+        if node_ids is not None:
+            result = [
+                e for e in result if e.source in node_ids and e.target in node_ids
+            ]
+        return result
 
     def _merge_edges(
         self, computed_edges: list[GraphEdge], manual_edges: list[GraphEdge]
@@ -218,6 +238,21 @@ class MemoUsecase:
                 existing_pairs.add((pair[0], pair[1]))
 
         return merged
+
+    @staticmethod
+    def _filter_by_folder(memos: list[Memo], folder_id: str | None) -> list[Memo]:
+        """Filter memos by folder.
+
+        * ``None`` → no filter (all memos)
+        * ``"__uncategorized__"`` → memos without a folder
+        * UUID string → memos belonging to that folder
+        """
+        if folder_id is None:
+            return memos
+        if folder_id == "__uncategorized__":
+            return [m for m in memos if m.folder_id is None]
+        target = UUID(folder_id)
+        return [m for m in memos if m.folder_id == target]
 
     def _get_threshold(self, threshold: float | None) -> float:
         if threshold is not None:
@@ -245,10 +280,14 @@ class MemoUsecase:
                     )
         return edges
 
-    def get_graph_data(self, threshold: float | None = None) -> GraphData:
+    def get_graph_data(
+        self,
+        threshold: float | None = None,
+        folder_id: str | None = None,
+    ) -> GraphData:
         resolved_threshold = self._get_threshold(threshold)
 
-        all_memos = self._repository.get_all()
+        all_memos = self._filter_by_folder(self._repository.get_all(), folder_id)
         memos_with_embedding = [m for m in all_memos if m.embedding is not None]
 
         nodes = [
@@ -262,8 +301,9 @@ class MemoUsecase:
             for m in memos_with_embedding
         ]
 
+        node_ids = {n.id for n in nodes}
         computed_edges = self._compute_edges(memos_with_embedding, resolved_threshold)
-        manual_edges = self._build_manual_graph_edges()
+        manual_edges = self._build_manual_graph_edges(node_ids)
         edges = self._merge_edges(computed_edges, manual_edges)
         return GraphData(nodes=nodes, edges=edges)
 
@@ -273,11 +313,12 @@ class MemoUsecase:
         y_axis: str,
         z_axis: str,
         threshold: float | None = None,
+        folder_id: str | None = None,
     ) -> Graph3DData:
         """Generate 3D graph with custom tag-based axes."""
         resolved_threshold = self._get_threshold(threshold)
 
-        all_memos = self._repository.get_all()
+        all_memos = self._filter_by_folder(self._repository.get_all(), folder_id)
         memos_with_embedding = [m for m in all_memos if m.embedding is not None]
 
         if not memos_with_embedding:
@@ -287,7 +328,6 @@ class MemoUsecase:
         y_emb = self._compute_axis_embedding(memos_with_embedding, y_axis)
         z_emb = self._compute_axis_embedding(memos_with_embedding, z_axis)
 
-        # If any axis tag has no matching memos, return empty graph
         if x_emb is None or y_emb is None or z_emb is None:
             return Graph3DData()
 
@@ -308,8 +348,9 @@ class MemoUsecase:
             if m.embedding is not None
         ]
 
+        node_ids = {n.id for n in nodes}
         computed_edges = self._compute_edges(memos_with_embedding, resolved_threshold)
-        manual_edges = self._build_manual_graph_edges()
+        manual_edges = self._build_manual_graph_edges(node_ids)
         edges = self._merge_edges(computed_edges, manual_edges)
         return Graph3DData(nodes=nodes, edges=edges)
 
@@ -337,17 +378,17 @@ class MemoUsecase:
         self,
         reduce_fn: Callable[[list[list[float]]], list[dict[str, float]]],
         threshold: float | None = None,
+        folder_id: str | None = None,
     ) -> Graph3DData:
         resolved_threshold = self._get_threshold(threshold)
 
-        all_memos = self._repository.get_all()
+        all_memos = self._filter_by_folder(self._repository.get_all(), folder_id)
         memos_with_embedding = [m for m in all_memos if m.embedding is not None]
 
         if not memos_with_embedding:
             return Graph3DData()
 
         embeddings = [m.embedding for m in memos_with_embedding]
-        # Type narrowing: embeddings are guaranteed non-None by the filter above
         positions = reduce_fn([e for e in embeddings if e is not None])
 
         nodes = [
@@ -366,7 +407,8 @@ class MemoUsecase:
             for m, pos in zip(memos_with_embedding, positions, strict=True)
         ]
 
+        node_ids = {n.id for n in nodes}
         computed_edges = self._compute_edges(memos_with_embedding, resolved_threshold)
-        manual_edges = self._build_manual_graph_edges()
+        manual_edges = self._build_manual_graph_edges(node_ids)
         edges = self._merge_edges(computed_edges, manual_edges)
         return Graph3DData(nodes=nodes, edges=edges)

@@ -24,6 +24,11 @@ export const memoApi = {
     await apiClient.delete(`/memos/${id}`);
   },
 
+  analyze: async (id: string): Promise<Memo> => {
+    const { data } = await apiClient.post<Memo>(`/memos/${id}/analyze`);
+    return data;
+  },
+
   search: async (query: string): Promise<SearchResult> => {
     const { data } = await apiClient.post<SearchResult>("/memos/search", {
       query,

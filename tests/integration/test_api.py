@@ -52,7 +52,7 @@ class TestCreateMemoAPI:
         assert response.status_code == 201
         data = response.json()
         assert data["content"] == "API test memo"
-        assert data["summary"] is not None
+        assert data["summary"] is None
         assert "id" in data
         assert "created_at" in data
 
@@ -116,7 +116,7 @@ class TestUpdateMemoAPI:
         assert response.status_code == 200
         data = response.json()
         assert data["content"] == "updated"
-        assert data["summary"] is not None
+        assert data["summary"] is None
 
     def test_存在しないIDの更新は404を返す(self, client: TestClient) -> None:
         fake_id = "00000000-0000-0000-0000-000000000000"
@@ -144,9 +144,9 @@ class TestDeleteMemoAPI:
 
 @pytest.mark.integration
 class TestErrorHandling:
-    def test_AI障害時にメモ作成は500を返す(self, failing_client: TestClient) -> None:
-        response = failing_client.post("/memos", json={"content": "will fail"})
-        assert response.status_code == 500
+    def test_AI障害時にメモ作成は成功する(self, failing_client: TestClient) -> None:
+        response = failing_client.post("/memos", json={"content": "no AI needed"})
+        assert response.status_code == 201
 
     def test_AI障害時に検索は500を返す(self, failing_client: TestClient) -> None:
         response = failing_client.post("/memos/search", json={"query": "will fail"})
