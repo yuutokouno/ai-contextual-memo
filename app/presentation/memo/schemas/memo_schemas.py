@@ -101,7 +101,8 @@ class ManualEdgeResponse(BaseModel):
 
 
 class GapDetectionRequest(BaseModel):
-    max_pairs: int = 5
+    source_id: UUID
+    target_id: UUID
 
 
 class GapSuggestionItem(BaseModel):

@@ -61,19 +61,27 @@ export const GraphPage = ({ onNavigateToMemo }: GraphPageProps) => {
     position: { x: number; y: number };
   } | null>(null);
 
-  // Gap detection
+  // Gap detection — requires a selected edge (2 node IDs)
   const gapDetection = useGapDetection();
   const createMemo = useCreateMemo();
   const [gapResults, setGapResults] = useState<GapResult[] | null>(null);
   const isGapPanelOpen = gapResults !== null;
+  const [selectedEdge, setSelectedEdge] = useState<{
+    sourceId: string;
+    targetId: string;
+  } | null>(null);
 
   const handleGapDetect = useCallback(() => {
-    gapDetection.mutate(undefined, {
-      onSuccess: (data) => {
-        setGapResults(data.gaps);
+    if (!selectedEdge) return;
+    gapDetection.mutate(
+      { sourceId: selectedEdge.sourceId, targetId: selectedEdge.targetId },
+      {
+        onSuccess: (data) => {
+          setGapResults(data.gaps);
+        },
       },
-    });
-  }, [gapDetection]);
+    );
+  }, [gapDetection, selectedEdge]);
 
   const handleGapPanelClose = useCallback(() => {
     setGapResults(null);
@@ -188,7 +196,15 @@ export const GraphPage = ({ onNavigateToMemo }: GraphPageProps) => {
   const handlePaneClick = useCallback(() => {
     setSelectedNodeId(null);
     setPendingConnectionNodeId(null);
+    setSelectedEdge(null);
   }, []);
+
+  const handleEdgeClick = useCallback(
+    (sourceId: string, targetId: string) => {
+      setSelectedEdge({ sourceId, targetId });
+    },
+    [],
+  );
 
   const handleStartConnection = useCallback((nodeId: string) => {
     setPendingConnectionNodeId(nodeId);
@@ -347,7 +363,8 @@ export const GraphPage = ({ onNavigateToMemo }: GraphPageProps) => {
         <ViewToggle mode={viewMode} onModeChange={setViewMode} />
         <button
           onClick={handleGapDetect}
-          disabled={gapDetection.isPending}
+          disabled={gapDetection.isPending || !selectedEdge}
+          title={selectedEdge ? "選択中のエッジでギャップを検出" : "エッジをクリックして選択してください"}
           className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#0f172a]/80 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm hover:bg-[#0f172a] hover:text-white/90 transition-colors cursor-pointer disabled:opacity-50"
         >
           {gapDetection.isPending ? (
@@ -355,7 +372,11 @@ export const GraphPage = ({ onNavigateToMemo }: GraphPageProps) => {
           ) : (
             <Sparkles size={14} />
           )}
-          {gapDetection.isPending ? "分析中..." : "ギャップ検出"}
+          {gapDetection.isPending
+            ? "分析中..."
+            : selectedEdge
+              ? "ギャップ検出"
+              : "エッジを選択"}
         </button>
       </div>
 
@@ -378,6 +399,7 @@ export const GraphPage = ({ onNavigateToMemo }: GraphPageProps) => {
           pendingConnectionNodeId={pendingConnectionNodeId}
           onShiftClick={handleShiftClick}
           onNodeHover={setHoverInfo}
+          onEdgeClick={handleEdgeClick}
         />
       )}
 

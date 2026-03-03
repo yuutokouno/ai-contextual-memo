@@ -37,9 +37,14 @@ export const GapSuggestionsPanel = ({
       <div className="p-5">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-white">
-            ギャップ検出結果
-          </h3>
+          <div>
+            <h3 className="text-sm font-semibold text-white">
+              ギャップ検出結果
+            </h3>
+            <p className="text-[10px] text-white/30 mt-0.5">
+              AIによる提案です。参考情報としてご利用ください。
+            </p>
+          </div>
           <button
             onClick={onClose}
             className="text-white/30 hover:text-white/60 transition-colors cursor-pointer"

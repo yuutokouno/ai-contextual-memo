@@ -305,25 +305,25 @@ def remove_manual_edge(
 
 @app.post("/memos/graph/gaps", response_model=GapDetectionResponse)
 def detect_gaps(
-    body: GapDetectionRequest | None = None,
+    body: GapDetectionRequest,
     usecase: GapDetectionUsecase = Depends(get_gap_detection_usecase),
 ) -> GapDetectionResponse:
-    max_pairs = body.max_pairs if body else 5
-    gaps = usecase.detect_gaps(max_pairs=max_pairs)
+    gap = usecase.detect_gap_for_pair(body.source_id, body.target_id)
+    if gap is None:
+        return GapDetectionResponse(gaps=[])
     return GapDetectionResponse(
         gaps=[
             GapSuggestionResponse(
-                source_id=g.source_id,
-                target_id=g.target_id,
-                similarity=g.similarity,
+                source_id=gap.source_id,
+                target_id=gap.target_id,
+                similarity=gap.similarity,
                 suggestions=[
                     GapSuggestionItem(
                         title=s["title"],
                         description=s["description"],
                     )
-                    for s in g.suggestions
+                    for s in gap.suggestions
                 ],
             )
-            for g in gaps
         ]
     )

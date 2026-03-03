@@ -61,6 +61,7 @@ type GraphViewerProps = {
   pendingConnectionNodeId?: string | null;
   onShiftClick?: (nodeId: string) => void;
   onNodeHover?: (info: HoverInfo | null) => void;
+  onEdgeClick?: (sourceId: string, targetId: string) => void;
 };
 
 export const GraphViewer = ({
@@ -71,6 +72,7 @@ export const GraphViewer = ({
   pendingConnectionNodeId,
   onShiftClick,
   onNodeHover,
+  onEdgeClick,
 }: GraphViewerProps) => {
   const connectedNodeIds = useMemo(() => {
     if (!selectedNodeId) return new Set<string>();
@@ -200,6 +202,13 @@ export const GraphViewer = ({
     [onNodeHover],
   );
 
+  const handleEdgeClick = useCallback(
+    (_event: React.MouseEvent, edge: Edge) => {
+      onEdgeClick?.(edge.source, edge.target);
+    },
+    [onEdgeClick],
+  );
+
   return (
     <ReactFlow
       nodes={flowNodes}
@@ -207,6 +216,7 @@ export const GraphViewer = ({
       onNodeClick={handleNodeClick}
       onNodeMouseEnter={handleNodeMouseEnter}
       onNodeMouseLeave={handleNodeMouseLeave}
+      onEdgeClick={handleEdgeClick}
       onPaneClick={onPaneClick}
       colorMode={COLOR_MODE}
       fitView

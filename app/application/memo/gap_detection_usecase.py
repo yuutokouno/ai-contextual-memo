@@ -34,6 +34,28 @@ class GapDetectionUsecase:
         self._ai_client = ai_client
         self._embedding_client = embedding_client
 
+    def detect_gap_for_pair(
+        self, source_id: UUID, target_id: UUID
+    ) -> GapSuggestion | None:
+        """Detect knowledge gap between a specific pair of memos."""
+        source = self._repository.get_by_id(source_id)
+        target = self._repository.get_by_id(target_id)
+        if source is None or target is None:
+            return None
+        if source.embedding is None or target.embedding is None:
+            return None
+
+        sim = cosine_similarity(source.embedding, target.embedding)
+        suggestions = self._ai_client.suggest_gap_knowledge(
+            source.content, target.content
+        )
+        return GapSuggestion(
+            source_id=source_id,
+            target_id=target_id,
+            similarity=round(sim, 4),
+            suggestions=suggestions,
+        )
+
     def detect_gaps(self, max_pairs: int = 5) -> list[GapSuggestion]:
         """Detect knowledge gaps between memo pairs.
 

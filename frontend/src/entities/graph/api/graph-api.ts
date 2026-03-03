@@ -57,11 +57,12 @@ export const graphApi = {
   },
 
   detectGaps: async (
-    maxPairs: number = 5,
+    sourceId: string,
+    targetId: string,
   ): Promise<GapDetectionResponse> => {
     const { data } = await apiClient.post<GapDetectionResponse>(
       "/memos/graph/gaps",
-      { max_pairs: maxPairs },
+      { source_id: sourceId, target_id: targetId },
     );
     return data;
   },

@@ -121,3 +121,46 @@ class TestGapDetection:
         results = usecase.detect_gaps()
 
         assert results == []
+
+
+@pytest.mark.unit
+class TestGapDetectionForPair:
+    def test_指定ペアのギャップを検出する(
+        self,
+        usecase: GapDetectionUsecase,
+        repository: InMemoryMemoRepository,
+    ) -> None:
+        memo_a = _save_memo(repository, "Python基礎", _VEC_A)
+        memo_b = _save_memo(repository, "React入門", _VEC_B)
+
+        result = usecase.detect_gap_for_pair(memo_a.id, memo_b.id)
+
+        assert result is not None
+        assert result.source_id == memo_a.id
+        assert result.target_id == memo_b.id
+        assert len(result.suggestions) > 0
+
+    def test_存在しないメモIDではNoneを返す(
+        self,
+        usecase: GapDetectionUsecase,
+        repository: InMemoryMemoRepository,
+    ) -> None:
+        from uuid import uuid4
+
+        memo_a = _save_memo(repository, "メモA", _VEC_A)
+
+        result = usecase.detect_gap_for_pair(memo_a.id, uuid4())
+
+        assert result is None
+
+    def test_embeddingなしメモではNoneを返す(
+        self,
+        usecase: GapDetectionUsecase,
+        repository: InMemoryMemoRepository,
+    ) -> None:
+        memo_a = _save_memo(repository, "メモA", _VEC_A)
+        memo_b = _save_memo(repository, "メモB", embedding=None)
+
+        result = usecase.detect_gap_for_pair(memo_a.id, memo_b.id)
+
+        assert result is None

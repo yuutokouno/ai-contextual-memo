@@ -16,7 +16,7 @@ from tests.conftest import StubAIClient
 
 
 @pytest.fixture
-def client() -> TestClient:
+def _setup() -> tuple[TestClient, Memo, Memo]:
     repository = InMemoryMemoRepository()
     ai_client = StubAIClient()
 
@@ -25,7 +25,7 @@ def client() -> TestClient:
         repository=repository, ai_client=ai_client
     )
 
-    # Seed two memos with embeddings in the gap similarity range (cosine ≈ 0.5)
+    # Seed two memos with embeddings (cosine ≈ 0.5)
     memo_a = Memo(
         content="Python基礎",
         summary="Python",
@@ -43,34 +43,40 @@ def client() -> TestClient:
     app.dependency_overrides[get_gap_detection_usecase] = (
         lambda: gap_detection_usecase
     )
-    yield TestClient(app)  # type: ignore[misc]
+    client = TestClient(app)
+    yield client, memo_a, memo_b  # type: ignore[misc]
     app.dependency_overrides.clear()
 
 
 @pytest.mark.unit
 class TestGapDetectionAPI:
-    def test_ギャップ検出APIが200を返す(self, client: TestClient) -> None:
-        response = client.post("/memos/graph/gaps")
+    def test_指定ペアのギャップ検出APIが200を返す(
+        self, _setup: tuple[TestClient, Memo, Memo]
+    ) -> None:
+        client, memo_a, memo_b = _setup
+
+        response = client.post(
+            "/memos/graph/gaps",
+            json={
+                "source_id": str(memo_a.id),
+                "target_id": str(memo_b.id),
+            },
+        )
 
         assert response.status_code == 200
         data = response.json()
         assert "gaps" in data
         assert len(data["gaps"]) == 1
         gap = data["gaps"][0]
-        assert "source_id" in gap
-        assert "target_id" in gap
-        assert 0.3 <= gap["similarity"] <= 0.6
+        assert gap["source_id"] == str(memo_a.id)
+        assert gap["target_id"] == str(memo_b.id)
         assert len(gap["suggestions"]) > 0
-        assert gap["suggestions"][0]["title"] == "テスト中間知識"
 
-    def test_max_pairsパラメータが反映される(
-        self, client: TestClient
+    def test_source_idとtarget_idは必須(
+        self, _setup: tuple[TestClient, Memo, Memo]
     ) -> None:
-        response = client.post(
-            "/memos/graph/gaps",
-            json={"max_pairs": 0},
-        )
+        client, _, _ = _setup
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["gaps"] == []
+        response = client.post("/memos/graph/gaps", json={})
+
+        assert response.status_code == 422
