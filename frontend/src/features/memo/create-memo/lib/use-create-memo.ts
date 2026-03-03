@@ -8,6 +8,8 @@ export const useCreateMemo = () => {
     mutationFn: (content: string) => memoApi.create(content),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["memos"] });
+      queryClient.invalidateQueries({ queryKey: ["graph"] });
+      queryClient.invalidateQueries({ queryKey: ["graph3d"] });
     },
   });
 };

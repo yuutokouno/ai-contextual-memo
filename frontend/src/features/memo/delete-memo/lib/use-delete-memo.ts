@@ -8,6 +8,8 @@ export const useDeleteMemo = () => {
     mutationFn: (id: string) => memoApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["memos"] });
+      queryClient.invalidateQueries({ queryKey: ["graph"] });
+      queryClient.invalidateQueries({ queryKey: ["graph3d"] });
     },
   });
 };

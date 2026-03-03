@@ -3,6 +3,8 @@ export type Memo = {
   content: string;
   summary: string | null;
   tags: string[];
+  folder_id: string | null;
+  color: string | null;
   created_at: string;
 };
 

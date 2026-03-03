@@ -8,7 +8,7 @@ type ViewToggleProps = {
 };
 
 export const ViewToggle = ({ mode, onModeChange }: ViewToggleProps) => (
-  <div className="absolute top-4 left-4 z-10 flex rounded-lg bg-[#1e293b]/90 backdrop-blur-sm border border-white/10 overflow-hidden">
+  <div className="flex rounded-lg bg-[#1e293b]/90 backdrop-blur-sm border border-white/10 overflow-hidden">
     <button
       onClick={() => onModeChange("2d")}
       className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${

@@ -6,4 +6,7 @@ export type {
   Position3D,
   Graph3DNode,
   Graph3DData,
+  GapSuggestion,
+  GapResult,
+  GapDetectionResponse,
 } from "./model";

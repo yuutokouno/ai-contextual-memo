@@ -1,5 +1,5 @@
 .PHONY: install dev run test test-unit test-integration test-cov lint format format-check check \
-       front-install front-dev front-build front-tauri front-lint up \
+       front-install front-dev front-build front-tauri front-lint up down \
        db-up db-down db-reset ci-quick ci
 
 # ── Backend ──────────────────────────────────────────────
@@ -83,3 +83,9 @@ up:
 	uv run uvicorn app.presentation.memo.api.memo_api:app --reload --port 8000 & \
 	cd frontend && npm run dev & \
 	wait
+
+down:
+	@echo "Stopping backend and frontend..."
+	@lsof -ti:8000 | xargs kill -9 2>/dev/null || true
+	@lsof -ti:1420 | xargs kill -9 2>/dev/null || true
+	@echo "Done."

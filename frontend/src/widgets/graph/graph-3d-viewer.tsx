@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { OrbitControls, Text, Line, Billboard } from "@react-three/drei";
 import * as THREE from "three";
 import type { Graph3DData, Graph3DNode, GraphEdge } from "@/entities/graph";
+import { getEdgeStrength, getStrengthColor, getStrengthWidth } from "@/shared/lib";
 
 const NODE_COLORS = [
   "#60a5fa",
@@ -23,7 +24,8 @@ function hashString(str: string): number {
   return Math.abs(h);
 }
 
-function getNodeColor(tags: string[]): string {
+function getNodeColor(tags: string[], customColor?: string | null): string {
+  if (customColor) return customColor;
   const key = tags.length > 0 ? tags[0] : "";
   return NODE_COLORS[hashString(key) % NODE_COLORS.length];
 }
@@ -188,7 +190,8 @@ type StarNodeProps = {
   isSelected: boolean;
   isConnected: boolean;
   isDimmed: boolean;
-  onClick: (nodeId: string) => void;
+  isPendingConnection: boolean;
+  onClick: (nodeId: string, shiftKey: boolean) => void;
   onHover: (h: boolean) => void;
 };
 
@@ -198,10 +201,11 @@ const StarNode = ({
   isSelected,
   isConnected,
   isDimmed,
+  isPendingConnection,
   onClick,
   onHover,
 }: StarNodeProps) => {
-  const color = getNodeColor(node.tags);
+  const color = getNodeColor(node.tags, node.color);
   const label = getNodeLabel(node.tags, node.label);
   const tex = useMemo(() => getStarTexture(color), [color]);
 
@@ -236,7 +240,7 @@ const StarNode = ({
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      onClick(node.id);
+      onClick(node.id, e.nativeEvent.shiftKey);
     },
     [node.id, onClick],
   );
@@ -273,9 +277,9 @@ const StarNode = ({
         >
           <sphereGeometry args={[coreRadius, 24, 24]} />
           <meshStandardMaterial
-            color={color}
-            emissive={color}
-            emissiveIntensity={isSelected ? 1.5 : isConnected ? 1.0 : 0.6}
+            color={isPendingConnection ? "#fbbf24" : color}
+            emissive={isPendingConnection ? "#fbbf24" : color}
+            emissiveIntensity={isPendingConnection ? 2.0 : isSelected ? 1.5 : isConnected ? 1.0 : 0.6}
             transparent
             opacity={opacity}
             roughness={0.1}
@@ -331,24 +335,138 @@ const EdgeLine = ({
   const tgt = nodeMap.get(edge.target);
   if (!src || !tgt) return null;
 
+  const isManual = edge.is_manual === true;
+
   const pts: [number, number, number][] = [
     [src.position.x, src.position.y, src.position.z],
     [tgt.position.x, tgt.position.y, tgt.position.z],
   ];
 
+  const strength = getEdgeStrength(edge.similarity);
+  const strengthColor = getStrengthColor(strength);
+  const strengthWidth = getStrengthWidth(strength);
+
+  const lineColor = isManual
+    ? "#fbbf24"
+    : isHighlighted
+      ? "#a5b4fc"
+      : strengthColor;
+
+  const lineWidth = isManual
+    ? 2
+    : isHighlighted
+      ? Math.max(2, strengthWidth * 1.5)
+      : strengthWidth;
+
+  const lineOpacity = isDimmed
+    ? 0.03
+    : isManual
+      ? 0.8
+      : isHighlighted
+        ? 0.85
+        : strength === "\u5F37\u3044"
+          ? 0.7
+          : strength === "\u666E\u901A"
+            ? 0.4
+            : 0.15;
+
   return (
     <Line
       points={pts}
-      color={isHighlighted ? "#a5b4fc" : "#6366f1"}
-      lineWidth={
-        isHighlighted
-          ? Math.max(1.5, edge.similarity * 3)
-          : Math.max(0.5, edge.similarity * 1.5)
-      }
+      color={lineColor}
+      lineWidth={lineWidth}
       transparent
-      opacity={isDimmed ? 0.03 : isHighlighted ? 0.85 : 0.25}
+      opacity={lineOpacity}
+      dashed={isManual}
+      dashSize={isManual ? 0.4 : undefined}
+      gapSize={isManual ? 0.2 : undefined}
     />
   );
+};
+
+type AxisLabelsProps = {
+  x: string;
+  y: string;
+  z: string;
+};
+
+const AxisLabels = ({ x, y, z }: AxisLabelsProps) => (
+  <>
+    <Text
+      position={[22, 0, 0]}
+      fontSize={0.6}
+      color="#f87171"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.03}
+      outlineColor="#000000"
+      outlineOpacity={0.6}
+    >
+      {x}
+    </Text>
+    <Text
+      position={[0, 22, 0]}
+      fontSize={0.6}
+      color="#4ade80"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.03}
+      outlineColor="#000000"
+      outlineOpacity={0.6}
+    >
+      {y}
+    </Text>
+    <Text
+      position={[0, 0, 22]}
+      fontSize={0.6}
+      color="#60a5fa"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.03}
+      outlineColor="#000000"
+      outlineOpacity={0.6}
+    >
+      {z}
+    </Text>
+  </>
+);
+
+// Zoom to fit: compute bounding box of all nodes and reposition camera
+const CameraFitter = ({
+  nodes,
+  trigger,
+}: {
+  nodes: Graph3DNode[];
+  trigger: number;
+}) => {
+  const { camera } = useThree();
+  const lastTrigger = useRef(0);
+
+  useFrame(() => {
+    if (trigger <= lastTrigger.current || nodes.length === 0) return;
+    lastTrigger.current = trigger;
+
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (const n of nodes) {
+      const { x, y, z } = n.position;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    }
+
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const size = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 10);
+    const dist = size * 1.5;
+
+    camera.position.set(cx + dist * 0.7, cy + dist * 0.5, cz + dist * 0.7);
+    camera.lookAt(cx, cy, cz);
+  });
+
+  return null;
 };
 
 type Graph3DViewerProps = {
@@ -356,6 +474,9 @@ type Graph3DViewerProps = {
   selectedNodeId: string | null;
   onNodeSelect: (nodeId: string) => void;
   onPaneClick: () => void;
+  axisLabels?: { x: string; y: string; z: string } | null;
+  pendingConnectionNodeId?: string | null;
+  onShiftClick?: (nodeId: string) => void;
 };
 
 export const Graph3DViewer = ({
@@ -363,8 +484,12 @@ export const Graph3DViewer = ({
   selectedNodeId,
   onNodeSelect,
   onPaneClick,
+  axisLabels,
+  pendingConnectionNodeId,
+  onShiftClick,
 }: Graph3DViewerProps) => {
   const [nodeHovered, setNodeHovered] = useState(false);
+  const [fitTrigger, setFitTrigger] = useState(0);
 
   const nodeMap = useMemo(() => {
     const m = new Map<string, Graph3DNode>();
@@ -398,6 +523,7 @@ export const Graph3DViewer = ({
   }, [selectedNodeId, graphData.edges]);
 
   return (
+    <>
     <Canvas
       camera={{ position: [35, 25, 35], fov: 45 }}
       onPointerMissed={onPaneClick}
@@ -430,6 +556,7 @@ export const Graph3DViewer = ({
       {graphData.nodes.map((node: Graph3DNode) => {
         const isSel = node.id === selectedNodeId;
         const isCon = connectedIds.has(node.id);
+        const isPending = node.id === pendingConnectionNodeId;
         return (
           <StarNode
             key={node.id}
@@ -438,11 +565,24 @@ export const Graph3DViewer = ({
             isSelected={isSel}
             isConnected={isCon}
             isDimmed={selectedNodeId !== null && !isSel && !isCon}
-            onClick={onNodeSelect}
+            isPendingConnection={isPending}
+            onClick={(nodeId, shiftKey) => {
+              if (shiftKey && onShiftClick) {
+                onShiftClick(nodeId);
+              } else {
+                onNodeSelect(nodeId);
+              }
+            }}
             onHover={setNodeHovered}
           />
         );
       })}
+
+      {axisLabels && (
+        <AxisLabels x={axisLabels.x} y={axisLabels.y} z={axisLabels.z} />
+      )}
+
+      <CameraFitter nodes={graphData.nodes} trigger={fitTrigger} />
 
       <OrbitControls
         enableDamping
@@ -451,5 +591,14 @@ export const Graph3DViewer = ({
         maxDistance={80}
       />
     </Canvas>
+
+    {/* Zoom to Fit button */}
+    <button
+      onClick={() => setFitTrigger((t) => t + 1)}
+      className="absolute bottom-4 left-4 z-10 rounded-lg border border-white/10 bg-[#0f172a]/80 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm hover:bg-[#0f172a] hover:text-white/90 transition-colors cursor-pointer"
+    >
+      Zoom to Fit
+    </button>
+    </>
   );
 };

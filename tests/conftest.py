@@ -12,7 +12,9 @@ from app.domain.memo.services.embedding_client import IEmbeddingClient
 class StubAIClient(IAIClient):
     """Stub AI client that returns fixed responses for testing."""
 
-    def analyze_memo(self, content: str) -> MemoAnalysisResult:
+    def analyze_memo(
+        self, content: str, existing_tags: list[str] | None = None
+    ) -> MemoAnalysisResult:
         return MemoAnalysisResult(
             summary=f"Summary of: {content[:20]}",
             tags=["test-tag"],
@@ -24,14 +26,36 @@ class StubAIClient(IAIClient):
             related_memo_ids=[str(m.id) for m in memos[:2]],
         )
 
+    def explain_connection(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> str:
+        return "テスト用の接続理由"
+
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]:
+        return [{"title": "テスト中間知識", "description": "テスト用の説明"}]
+
 
 class FailingAIClient(IAIClient):
     """AI client that always raises an error for error handling tests."""
 
-    def analyze_memo(self, content: str) -> MemoAnalysisResult:
+    def analyze_memo(
+        self, content: str, existing_tags: list[str] | None = None
+    ) -> MemoAnalysisResult:
         raise RuntimeError("AI service unavailable")
 
     def search_memos(self, query: str, memos: list[Memo]) -> SearchResult:
+        raise RuntimeError("AI service unavailable")
+
+    def explain_connection(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> str:
+        raise RuntimeError("AI service unavailable")
+
+    def suggest_gap_knowledge(
+        self, memo_a_content: str, memo_b_content: str
+    ) -> list[dict[str, str]]:
         raise RuntimeError("AI service unavailable")
 
 

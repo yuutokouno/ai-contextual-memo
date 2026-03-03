@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { FileText, Share2 } from "lucide-react";
 import { MemoPage } from "@/pages/memo";
 import { GraphPage } from "@/pages/graph";
@@ -28,6 +28,12 @@ const NavButton = ({ isActive, onClick, icon, label }: NavButtonProps) => (
 
 export const App = () => {
   const [activeTab, setActiveTab] = useState<Tab>("memos");
+  const [focusMemoId, setFocusMemoId] = useState<string | null>(null);
+
+  const handleNavigateToMemo = useCallback((memoId: string) => {
+    setFocusMemoId(memoId);
+    setActiveTab("memos");
+  }, []);
 
   return (
     <div
@@ -50,7 +56,14 @@ export const App = () => {
       </nav>
 
       <main className="flex-1 overflow-auto">
-        {activeTab === "memos" ? <MemoPage /> : <GraphPage />}
+        {activeTab === "memos" ? (
+          <MemoPage
+            focusMemoId={focusMemoId}
+            onFocusHandled={() => setFocusMemoId(null)}
+          />
+        ) : (
+          <GraphPage onNavigateToMemo={handleNavigateToMemo} />
+        )}
       </main>
     </div>
   );
