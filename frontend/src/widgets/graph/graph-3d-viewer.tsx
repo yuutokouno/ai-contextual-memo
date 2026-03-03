@@ -431,6 +431,44 @@ const AxisLabels = ({ x, y, z }: AxisLabelsProps) => (
   </>
 );
 
+// Zoom to fit: compute bounding box of all nodes and reposition camera
+const CameraFitter = ({
+  nodes,
+  trigger,
+}: {
+  nodes: Graph3DNode[];
+  trigger: number;
+}) => {
+  const { camera } = useThree();
+  const lastTrigger = useRef(0);
+
+  useFrame(() => {
+    if (trigger <= lastTrigger.current || nodes.length === 0) return;
+    lastTrigger.current = trigger;
+
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (const n of nodes) {
+      const { x, y, z } = n.position;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    }
+
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const size = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 10);
+    const dist = size * 1.5;
+
+    camera.position.set(cx + dist * 0.7, cy + dist * 0.5, cz + dist * 0.7);
+    camera.lookAt(cx, cy, cz);
+  });
+
+  return null;
+};
+
 type Graph3DViewerProps = {
   graphData: Graph3DData;
   selectedNodeId: string | null;
@@ -451,6 +489,7 @@ export const Graph3DViewer = ({
   onShiftClick,
 }: Graph3DViewerProps) => {
   const [nodeHovered, setNodeHovered] = useState(false);
+  const [fitTrigger, setFitTrigger] = useState(0);
 
   const nodeMap = useMemo(() => {
     const m = new Map<string, Graph3DNode>();
@@ -484,6 +523,7 @@ export const Graph3DViewer = ({
   }, [selectedNodeId, graphData.edges]);
 
   return (
+    <>
     <Canvas
       camera={{ position: [35, 25, 35], fov: 45 }}
       onPointerMissed={onPaneClick}
@@ -542,6 +582,8 @@ export const Graph3DViewer = ({
         <AxisLabels x={axisLabels.x} y={axisLabels.y} z={axisLabels.z} />
       )}
 
+      <CameraFitter nodes={graphData.nodes} trigger={fitTrigger} />
+
       <OrbitControls
         enableDamping
         dampingFactor={0.05}
@@ -549,5 +591,14 @@ export const Graph3DViewer = ({
         maxDistance={80}
       />
     </Canvas>
+
+    {/* Zoom to Fit button */}
+    <button
+      onClick={() => setFitTrigger((t) => t + 1)}
+      className="absolute bottom-4 left-4 z-10 rounded-lg border border-white/10 bg-[#0f172a]/80 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm hover:bg-[#0f172a] hover:text-white/90 transition-colors cursor-pointer"
+    >
+      Zoom to Fit
+    </button>
+    </>
   );
 };
