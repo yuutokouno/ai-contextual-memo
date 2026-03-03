@@ -23,6 +23,7 @@ class MemoRow(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default=list)
     embedding = mapped_column(Vector(_EMBEDDING_DIMENSION), nullable=True)
+    color: Mapped[str | None] = mapped_column(String(7), nullable=True)
     folder_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("folders.id", ondelete="SET NULL"),

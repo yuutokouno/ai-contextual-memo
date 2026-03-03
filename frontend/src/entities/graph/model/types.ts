@@ -3,6 +3,7 @@ export type GraphNode = {
   label: string;
   content: string;
   tags: string[];
+  color?: string | null;
   created_at: string;
 };
 
@@ -29,6 +30,7 @@ export type Graph3DNode = {
   label: string;
   content: string;
   tags: string[];
+  color?: string | null;
   created_at: string;
   position: Position3D;
 };

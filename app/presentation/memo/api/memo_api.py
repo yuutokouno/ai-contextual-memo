@@ -77,6 +77,7 @@ def create_memo(
         summary=memo.summary,
         tags=memo.tags,
         folder_id=memo.folder_id,
+        color=memo.color,
         created_at=memo.created_at,
     )
 
@@ -93,6 +94,7 @@ def get_memos(
             summary=m.summary,
             tags=m.tags,
             folder_id=m.folder_id,
+            color=m.color,
             created_at=m.created_at,
         )
         for m in memos
@@ -123,6 +125,7 @@ def get_graph(
                 label=n.label,
                 content=n.content,
                 tags=n.tags,
+                color=n.color,
                 created_at=n.created_at,
             )
             for n in graph.nodes
@@ -144,6 +147,7 @@ def get_graph_3d(
                 label=n.label,
                 content=n.content,
                 tags=n.tags,
+                color=n.color,
                 created_at=n.created_at,
                 position=Position3DResponse(
                     x=n.position.x,
@@ -175,6 +179,7 @@ def get_graph_3d_custom_axes(
                 label=n.label,
                 content=n.content,
                 tags=n.tags,
+                color=n.color,
                 created_at=n.created_at,
                 position=Position3DResponse(
                     x=n.position.x,
@@ -201,6 +206,8 @@ def update_memo(
         kwargs["folder_id"] = request.folder_id
     if request.tags is not None:
         kwargs["tags"] = request.tags
+    if "color" in request.model_fields_set:
+        kwargs["color"] = request.color
     memo = usecase.update_memo(memo_id, **kwargs)  # type: ignore[arg-type]
     if memo is None:
         raise HTTPException(status_code=404, detail="Memo not found")
@@ -210,6 +217,7 @@ def update_memo(
         summary=memo.summary,
         tags=memo.tags,
         folder_id=memo.folder_id,
+        color=memo.color,
         created_at=memo.created_at,
     )
 
@@ -228,6 +236,7 @@ def analyze_memo(
         summary=memo.summary,
         tags=memo.tags,
         folder_id=memo.folder_id,
+        color=memo.color,
         created_at=memo.created_at,
     )
 

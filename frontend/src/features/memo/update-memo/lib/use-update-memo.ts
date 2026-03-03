@@ -12,6 +12,7 @@ export const useUpdateMemo = () => {
       id: string;
       content?: string;
       folder_id?: string | null;
+      color?: string | null;
     }) => memoApi.update(id, params),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["memos"] });

@@ -19,6 +19,7 @@ import {
   CreateMemoDialog,
   GapSuggestionsPanel,
 } from "@/widgets/graph";
+import { FolderTreeSidebar } from "@/widgets/folder/folder-tree";
 import type { GraphNode, Graph3DNode, GapResult, GapSuggestion } from "@/entities/graph";
 
 type ViewMode = "2d" | "3d";
@@ -31,8 +32,9 @@ type CustomAxesState = {
 
 export const GraphPage = () => {
   const [viewMode, setViewMode] = useState<ViewMode>("2d");
-  const { data: graphData, isLoading: isLoading2D } = useGraphData();
-  const { data: graph3DData, isLoading: isLoading3D } = useGraph3DData();
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const { data: graphData, isLoading: isLoading2D } = useGraphData(selectedFolderId);
+  const { data: graph3DData, isLoading: isLoading3D } = useGraph3DData(selectedFolderId);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [pendingConnectionNodeId, setPendingConnectionNodeId] = useState<
@@ -126,7 +128,7 @@ export const GraphPage = () => {
   }, [customAxes]);
 
   const { data: customGraph3DData, isLoading: isLoadingCustom } =
-    useCustomAxesGraph(customAxesParams);
+    useCustomAxesGraph(customAxesParams, selectedFolderId);
 
   // Determine which 3D data to display
   const active3DData = customAxesParams ? customGraph3DData : graph3DData;
@@ -147,6 +149,7 @@ export const GraphPage = () => {
         label: n.label,
         content: n.content,
         tags: n.tags,
+        color: n.color,
         created_at: n.created_at,
       }));
     }
@@ -282,40 +285,58 @@ export const GraphPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 size={24} className="text-white/30 animate-spin" />
+      <div className="flex h-full">
+        <FolderTreeSidebar
+          selectedFolderId={selectedFolderId}
+          onSelectFolder={setSelectedFolderId}
+        />
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 size={24} className="text-white/30 animate-spin" />
+        </div>
       </div>
     );
   }
 
   if (!hasData) {
     return (
-      <div className="flex h-full flex-col items-center justify-center text-white/20">
-        <FileText size={48} strokeWidth={1} />
-        <p className="mt-4 text-sm">
-          メモを追加してナレッジグラフを構築しましょう
-        </p>
+      <div className="flex h-full">
+        <FolderTreeSidebar
+          selectedFolderId={selectedFolderId}
+          onSelectFolder={setSelectedFolderId}
+        />
+        <div className="flex flex-1 flex-col items-center justify-center text-white/20">
+          <FileText size={48} strokeWidth={1} />
+          <p className="mt-4 text-sm">
+            メモを追加してナレッジグラフを構築しましょう
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="relative h-full w-full">
-      <ViewToggle mode={viewMode} onModeChange={setViewMode} />
-
-      {/* Gap detection button */}
-      <button
-        onClick={handleGapDetect}
-        disabled={gapDetection.isPending}
-        className="absolute top-3 left-28 z-10 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#0f172a]/80 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm hover:bg-[#0f172a] hover:text-white/90 transition-colors cursor-pointer disabled:opacity-50"
-      >
-        {gapDetection.isPending ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : (
-          <Sparkles size={14} />
-        )}
-        {gapDetection.isPending ? "ギャップを分析中..." : "ギャップ検出"}
-      </button>
+    <div className="flex h-full">
+      <FolderTreeSidebar
+        selectedFolderId={selectedFolderId}
+        onSelectFolder={setSelectedFolderId}
+      />
+      <div className="relative flex-1">
+      {/* Top toolbar */}
+      <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+        <ViewToggle mode={viewMode} onModeChange={setViewMode} />
+        <button
+          onClick={handleGapDetect}
+          disabled={gapDetection.isPending}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#0f172a]/80 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm hover:bg-[#0f172a] hover:text-white/90 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {gapDetection.isPending ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <Sparkles size={14} />
+          )}
+          {gapDetection.isPending ? "分析中..." : "ギャップ検出"}
+        </button>
+      </div>
 
       {viewMode === "3d" && (
         <AxisSelector
@@ -438,6 +459,7 @@ export const GraphPage = () => {
           onDismiss={handleGapDismiss}
         />
       )}
+      </div>
     </div>
   );
 };

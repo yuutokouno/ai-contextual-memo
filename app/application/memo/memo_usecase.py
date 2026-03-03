@@ -28,6 +28,7 @@ class GraphNode:
     content: str
     created_at: datetime
     tags: list[str] = field(default_factory=list)
+    color: str | None = None
 
 
 @dataclass
@@ -59,6 +60,7 @@ class Graph3DNode:
     created_at: datetime
     position: Position3D
     tags: list[str] = field(default_factory=list)
+    color: str | None = None
 
 
 @dataclass
@@ -115,6 +117,7 @@ class MemoUsecase:
         content: str | None = None,
         folder_id: UUID | None | object = _UNSET,
         tags: list[str] | None = None,
+        color: str | None | object = _UNSET,
     ) -> Memo | None:
         memo = self._repository.get_by_id(memo_id)
         if memo is None:
@@ -123,6 +126,10 @@ class MemoUsecase:
         # Update folder_id if explicitly provided (including None to unset)
         if folder_id is not _UNSET:
             memo.folder_id = folder_id  # type: ignore[assignment]
+
+        # Update color if explicitly provided (including None to unset)
+        if color is not _UNSET:
+            memo.color = color  # type: ignore[assignment]
 
         # Update tags directly without re-analysis
         if tags is not None:
@@ -297,6 +304,7 @@ class MemoUsecase:
                 content=m.content,
                 created_at=m.created_at,
                 tags=m.tags,
+                color=m.color,
             )
             for m in memos_with_embedding
         ]
@@ -338,6 +346,7 @@ class MemoUsecase:
                 content=m.content,
                 created_at=m.created_at,
                 tags=m.tags,
+                color=m.color,
                 position=Position3D(
                     x=cosine_similarity(m.embedding, x_emb) * 40 - 20,
                     y=cosine_similarity(m.embedding, y_emb) * 40 - 20,
@@ -398,6 +407,7 @@ class MemoUsecase:
                 content=m.content,
                 created_at=m.created_at,
                 tags=m.tags,
+                color=m.color,
                 position=Position3D(
                     x=pos["x"],
                     y=pos["y"],

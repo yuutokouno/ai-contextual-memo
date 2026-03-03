@@ -14,7 +14,7 @@ export const memoApi = {
 
   update: async (
     id: string,
-    params: { content?: string; folder_id?: string | null },
+    params: { content?: string; folder_id?: string | null; color?: string | null },
   ): Promise<Memo> => {
     const { data } = await apiClient.patch<Memo>(`/memos/${id}`, params);
     return data;

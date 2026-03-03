@@ -14,6 +14,7 @@ class MemoResponse(BaseModel):
     summary: str | None = None
     tags: list[str] = Field(default_factory=list)
     folder_id: UUID | None = None
+    color: str | None = None
     created_at: datetime
 
 
@@ -21,6 +22,7 @@ class UpdateMemoRequest(BaseModel):
     content: str | None = None
     folder_id: UUID | None = None
     tags: list[str] | None = None
+    color: str | None = None
 
 
 class SearchRequest(BaseModel):
@@ -37,6 +39,7 @@ class GraphNodeResponse(BaseModel):
     label: str
     content: str
     tags: list[str] = Field(default_factory=list)
+    color: str | None = None
     created_at: datetime
 
 
@@ -63,6 +66,7 @@ class Graph3DNodeResponse(BaseModel):
     label: str
     content: str
     tags: list[str] = Field(default_factory=list)
+    color: str | None = None
     created_at: datetime
     position: Position3DResponse
 

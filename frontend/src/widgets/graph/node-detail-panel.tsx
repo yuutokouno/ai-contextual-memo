@@ -5,6 +5,12 @@ import { getEdgeStrength } from "@/shared/lib";
 import { useUpdateMemo } from "@/features/memo/update-memo";
 import { useDeleteMemo } from "@/features/memo/delete-memo";
 import { useAnalyzeMemo } from "@/features/memo/analyze-memo";
+import { Palette } from "lucide-react";
+
+const COLOR_PALETTE = [
+  "#60a5fa", "#c084fc", "#4ade80", "#fbbf24",
+  "#fb7185", "#f97316", "#06b6d4", "#6366f1",
+];
 
 type RelatedNode = {
   node: GraphNode;
@@ -228,6 +234,36 @@ export const NodeDetailPanel = ({
               )}
               {node.tags.length > 0 ? "再解析" : "AI 解析"}
             </button>
+          </div>
+
+          {/* Color picker */}
+          <div>
+            <p className="text-xs text-white/40 mb-1.5 flex items-center gap-1">
+              <Palette size={10} />
+              Color
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {COLOR_PALETTE.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => updateMemo.mutate({ id: node.id, color: c })}
+                  className="w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 cursor-pointer"
+                  style={{
+                    backgroundColor: c,
+                    borderColor: node.color === c ? "white" : "transparent",
+                  }}
+                />
+              ))}
+              {node.color && (
+                <button
+                  onClick={() => updateMemo.mutate({ id: node.id, color: null })}
+                  className="flex items-center justify-center w-6 h-6 rounded-full border border-white/20 text-white/40 hover:text-white/70 hover:border-white/40 transition-colors cursor-pointer text-xs"
+                  title="色をリセット"
+                >
+                  <X size={10} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs text-white/30">

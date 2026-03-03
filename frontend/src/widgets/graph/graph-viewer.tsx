@@ -33,7 +33,10 @@ function hashString(str: string): number {
   return Math.abs(h);
 }
 
-function getNodeColor(tags: string[]) {
+function getNodeColor(tags: string[], customColor?: string | null) {
+  if (customColor) {
+    return { bg: customColor, border: `${customColor}66` };
+  }
   const key = tags.length > 0 ? tags[0] : "";
   return NODE_COLORS[hashString(key) % NODE_COLORS.length];
 }
@@ -76,7 +79,7 @@ export const GraphViewer = ({
 
     const nodes: Node[] = graphData.nodes.map((n, i) => {
       const angle = (2 * Math.PI * i) / count;
-      const color = getNodeColor(n.tags);
+      const color = getNodeColor(n.tags, n.color);
       const isSelected = n.id === selectedNodeId;
       const isConnected = connectedNodeIds.has(n.id);
       const isDimmed = selectedNodeId !== null && !isSelected && !isConnected;

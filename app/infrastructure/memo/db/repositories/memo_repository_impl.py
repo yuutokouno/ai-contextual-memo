@@ -22,6 +22,7 @@ class PostgresMemoRepository(IMemoRepository):
                 tags=memo.tags,
                 embedding=memo.embedding,
                 folder_id=memo.folder_id,
+                color=memo.color,
                 created_at=memo.created_at,
             )
             session.merge(row)
@@ -71,5 +72,6 @@ class PostgresMemoRepository(IMemoRepository):
             tags=row.tags,
             embedding=embedding,
             folder_id=row.folder_id,
+            color=row.color,
             created_at=row.created_at,
         )

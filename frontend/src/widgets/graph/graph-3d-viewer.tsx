@@ -24,7 +24,8 @@ function hashString(str: string): number {
   return Math.abs(h);
 }
 
-function getNodeColor(tags: string[]): string {
+function getNodeColor(tags: string[], customColor?: string | null): string {
+  if (customColor) return customColor;
   const key = tags.length > 0 ? tags[0] : "";
   return NODE_COLORS[hashString(key) % NODE_COLORS.length];
 }
@@ -204,7 +205,7 @@ const StarNode = ({
   onClick,
   onHover,
 }: StarNodeProps) => {
-  const color = getNodeColor(node.tags);
+  const color = getNodeColor(node.tags, node.color);
   const label = getNodeLabel(node.tags, node.label);
   const tex = useMemo(() => getStarTexture(color), [color]);
 
